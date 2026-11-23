@@ -1,0 +1,139 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: metrics-endpoint
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: metrics-endpoint
+data:
+  server.py: |
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            if self.path == "/ready":
+                self.send_response(200)
+                self.end_headers()
+                return
+            monitor = self.path.lstrip("/")
+            if monitor not in ("servicemonitor", "podmonitor"):
+                self.send_response(404)
+                self.end_headers()
+                return
+            revision = {
+                "Bearer example-token-v1": "v1",
+                "Bearer example-token-v2": "v2",
+            }.get(self.headers.get("Authorization"))
+            self.send_response(200 if revision else 401)
+            self.send_header("Content-Type", "text/plain; version=0.0.4")
+            self.end_headers()
+            if revision:
+                self.wfile.write(b"nktp_e2e_monitor_credential 1\n")
+            print(monitor + " " + (revision or "denied"), flush=True)
+
+    HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: metrics-endpoint
+  labels:
+    app: nktp-e2e-monitor-secrets
+spec:
+  serviceAccountName: metrics-endpoint
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: server
+      image: python:3.13-alpine
+      command: [python, -u, /app/server.py]
+      ports:
+        - name: metrics
+          containerPort: 8080
+      readinessProbe:
+        httpGet:
+          path: /ready
+          port: metrics
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+      volumeMounts:
+        - name: script
+          mountPath: /app
+          readOnly: true
+  volumes:
+    - name: script
+      configMap:
+        name: metrics-endpoint
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: metrics-endpoint
+  labels:
+    app: nktp-e2e-monitor-secrets
+spec:
+  selector:
+    app: nktp-e2e-monitor-secrets
+  ports:
+    - name: metrics
+      port: 8080
+      targetPort: metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: servicemonitor
+spec:
+  selector:
+    matchLabels:
+      app: nktp-e2e-monitor-secrets
+  endpoints:
+    - port: metrics
+      path: /servicemonitor
+      interval: 10s
+      authorization:
+        type: Bearer
+        credentials:
+          name: servicemonitor-auth
+          key: token
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: podmonitor
+spec:
+  selector:
+    matchLabels:
+      app: nktp-e2e-monitor-secrets
+  podMetricsEndpoints:
+    - port: metrics
+      path: /podmonitor
+      interval: 10s
+      authorization:
+        type: Bearer
+        credentials:
+          name: podmonitor-auth
+          key: token
