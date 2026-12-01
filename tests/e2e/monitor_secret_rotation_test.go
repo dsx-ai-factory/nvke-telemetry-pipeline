@@ -299,10 +299,7 @@ func waitForAllocatorCredential(ctx context.Context, t *testing.T, c *envconf.Co
 	require.NoError(t, err)
 	done := make(chan error, 1)
 	go func() { done <- forwarder.ForwardPorts() }()
-	defer func() {
-		close(stop)
-		forwarder.Close()
-	}()
+	defer close(stop)
 	select {
 	case <-ready:
 	case err := <-done:
@@ -337,7 +334,9 @@ func waitForAllocatorCredential(ctx context.Context, t *testing.T, c *envconf.Co
 			lastErr = err
 			return false, nil
 		}
-		defer response.Body.Close()
+		defer func() {
+			assert.NoError(t, response.Body.Close(), "closing allocator response body")
+		}()
 		if response.StatusCode != http.StatusOK {
 			lastErr = fmt.Errorf("allocator returned HTTP %d", response.StatusCode)
 			return false, nil
