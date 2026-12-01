@@ -107,7 +107,8 @@ set to `privileged`. There is no enable switch; remove any previous
 The namespace and its lifecycle belong to the platform or installer. The chart
 never renders a Namespace or modifies its ownership metadata. Use an existing
 namespace or `--create-namespace`; `task install` already passes that flag.
-After building dependencies, the manual namespace commands above can be replaced by:
+After building dependencies, replace both manual namespace commands and the
+original `helm install` command above with this single install command:
 
 ```bash
 helm install "$NKTP_RELEASE" ./nktp --namespace "$NKTP_NAMESPACE" \

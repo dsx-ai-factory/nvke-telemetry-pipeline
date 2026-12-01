@@ -7,6 +7,7 @@ package integration
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	batchv1 "k8s.io/api/batch/v1"
@@ -100,7 +102,9 @@ func TestNamespaceLabeling(t *testing.T) {
 			require.NoError(t, os.WriteFile(config, []byte("{}"), 0o600))
 			args := append(append([]string{}, container.Args...), "--server="+server.URL,
 				"--kubeconfig="+config, "--cache-dir="+dir)
-			cmd := exec.CommandContext(t.Context(), container.Command[0], args...)
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, container.Command[0], args...)
 			output, err := cmd.CombinedOutput()
 			if tc.getError || tc.patchError {
 				require.Error(t, err, "%s", output)
