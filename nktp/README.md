@@ -103,6 +103,10 @@ NKTP workloads start. If the label already has that value, kubectl sends an
 empty merge patch, preserving the original field manager. Missing or different values are
 set to `privileged`. There is no enable switch; remove any previous
 `namespace.labeling.enabled` setting from your values files before upgrading.
+Helm can retain this removed key in stored release values when upgrading with
+`--reuse-values` or without supplying new values, causing schema validation to
+fail. Use `--reset-values` and resupply all custom settings you want to keep,
+as shown in [Upgrade the chart](#upgrade-the-chart).
 
 The namespace and its lifecycle belong to the platform or installer. The chart
 never renders a Namespace or modifies its ownership metadata. Use an existing

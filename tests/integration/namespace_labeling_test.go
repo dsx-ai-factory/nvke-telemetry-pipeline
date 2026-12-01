@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -58,6 +59,7 @@ func TestNamespaceLabeling(t *testing.T) {
 		{name: "patch failure", patchError: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			var namespaceRead atomic.Bool
 			patches := make(chan map[string]any, 1)
 			namespace := map[string]any{
 				"apiVersion": "v1", "kind": "Namespace",
@@ -79,6 +81,9 @@ func TestNamespaceLabeling(t *testing.T) {
 				case "/api/v1":
 					_, _ = io.WriteString(w, `{"kind":"APIResourceList","apiVersion":"v1","groupVersion":"v1","resources":[{"name":"namespaces","singularName":"namespace","namespaced":false,"kind":"Namespace","verbs":["get","patch"]}]}`)
 				case "/api/v1/namespaces/telemetry":
+					if r.Method == http.MethodGet {
+						namespaceRead.Store(true)
+					}
 					if r.Method == http.MethodPatch {
 						var patch map[string]any
 						if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
@@ -107,8 +112,10 @@ func TestNamespaceLabeling(t *testing.T) {
 			cmd := exec.CommandContext(ctx, container.Command[0], args...)
 			output, err := cmd.CombinedOutput()
 			require.NoError(t, ctx.Err(), "kubectl must finish before its deadline: %s", output)
+			require.True(t, namespaceRead.Load(), "kubectl must read the namespace from the API: %s", output)
 			if tc.getError || tc.patchError {
 				require.Error(t, err, "%s", output)
+				require.Contains(t, string(output), "test access denied")
 			} else {
 				require.NoError(t, err, "%s", output)
 			}
