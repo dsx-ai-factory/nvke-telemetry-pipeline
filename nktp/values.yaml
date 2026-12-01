@@ -16,7 +16,7 @@ namespace:
     image:
       registry: registry.k8s.io
       repository: kubectl
-      tag: v1.35.10
+      tag: v1.35.11
     resources:
       requests:
         cpu: 10m
@@ -92,7 +92,7 @@ certManager:
 otelcol_image:
   registry: ghcr.io
   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-  tag: 0.164.0
+  tag: 0.166.0
 
 # Target Allocator image used by the watchdog, daemonset, large_target_metrics, and
 # nodeless_metrics allocators. global.imageRegistry replaces registry. An empty tag uses the
@@ -333,7 +333,7 @@ watchdog:
     # image:
     #   registry: ghcr.io
     #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-    #   tag: 0.164.0
+    #   tag: 0.166.0
     config:
       extensions:
         file_storage/queue:
@@ -521,7 +521,7 @@ watchdog:
       # image:
       #   registry: ghcr.io
       #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-      #   tag: 0.164.0
+      #   tag: 0.166.0
       config:
         extensions:
           health_check:
@@ -735,7 +735,7 @@ gateway_logs:
     # image:
     #   registry: ghcr.io
     #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-    #   tag: 0.164.0
+    #   tag: 0.166.0
     config:
       extensions:
         file_storage/queue:
@@ -882,7 +882,7 @@ gateway_logs:
       # image:
       #   registry: ghcr.io
       #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-      #   tag: 0.164.0
+      #   tag: 0.166.0
       config:
         extensions:
           health_check:
@@ -1057,7 +1057,7 @@ gateway_metrics:
     # image:
     #   registry: ghcr.io
     #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-    #   tag: 0.164.0
+    #   tag: 0.166.0
     config:
       extensions:
         file_storage/queue:
@@ -1204,7 +1204,7 @@ gateway_metrics:
       # image:
       #   registry: ghcr.io
       #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-      #   tag: 0.164.0
+      #   tag: 0.166.0
       config:
         extensions:
           health_check:
@@ -1379,7 +1379,7 @@ gateway_traces:
     # image:
     #   registry: ghcr.io
     #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-    #   tag: 0.164.0
+    #   tag: 0.166.0
     config:
       extensions:
         file_storage/queue:
@@ -1526,7 +1526,7 @@ gateway_traces:
       # image:
       #   registry: ghcr.io
       #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-      #   tag: 0.164.0
+      #   tag: 0.166.0
       config:
         extensions:
           health_check:
@@ -1812,7 +1812,7 @@ daemonset:
     # image:
     #   registry: ghcr.io
     #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-    #   tag: 0.164.0
+    #   tag: 0.166.0
     config:
       extensions:
         file_storage/log-checkpoints:
@@ -2252,7 +2252,7 @@ daemonset:
       # image:
       #   registry: ghcr.io
       #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-      #   tag: 0.164.0
+      #   tag: 0.166.0
       config:
         extensions:
           health_check:
@@ -2473,7 +2473,7 @@ large_target_metrics:
     # image:
     #   registry: ghcr.io
     #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-    #   tag: 0.164.0
+    #   tag: 0.166.0
     config:
       extensions:
         health_check:
@@ -2609,7 +2609,7 @@ large_target_metrics:
       # image:
       #   registry: ghcr.io
       #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-      #   tag: 0.164.0
+      #   tag: 0.166.0
       config:
         extensions:
           health_check:
@@ -2823,7 +2823,7 @@ nodeless_metrics:
     # image:
     #   registry: ghcr.io
     #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-    #   tag: 0.164.0
+    #   tag: 0.166.0
     config:
       extensions:
         health_check:
@@ -2949,7 +2949,7 @@ nodeless_metrics:
       # image:
       #   registry: ghcr.io
       #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-      #   tag: 0.164.0
+      #   tag: 0.166.0
       config:
         extensions:
           health_check:
@@ -3087,7 +3087,7 @@ cluster_events:
     # image:
     #   registry: ghcr.io
     #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-    #   tag: 0.164.0
+    #   tag: 0.166.0
     config:
       extensions:
         health_check:
@@ -3221,7 +3221,7 @@ cluster_events:
       # image:
       #   registry: ghcr.io
       #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
-      #   tag: 0.164.0
+      #   tag: 0.166.0
       config:
         extensions:
           health_check:
@@ -3302,7 +3302,7 @@ otel-lgtm:
   image:
     registry: "" # Empty pulls from the image's default registry (Docker Hub for this repository).
     repository: grafana/otel-lgtm
-    tag: 0.41.0
+    tag: 0.41.1
   # Container resource requests/limits and Pod placement.
   resources: {}
   nodeSelector: {}
@@ -3453,7 +3453,7 @@ opentelemetry-kube-stack:
   cleanupJob:
     image:
       repository: registry.k8s.io/kubectl
-      tag: v1.35.10
+      tag: v1.35.11
   opentelemetry-operator:
     fullnameOverride: nktp-operator
     manager:
