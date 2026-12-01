@@ -7,8 +7,12 @@ package e2e
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -26,6 +30,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/tools/portforward"
+	"k8s.io/client-go/transport/spdy"
 	"sigs.k8s.io/e2e-framework/klient/decoder"
 	"sigs.k8s.io/e2e-framework/klient/k8s"
 	"sigs.k8s.io/e2e-framework/klient/wait"
@@ -33,9 +39,10 @@ import (
 	"sigs.k8s.io/e2e-framework/pkg/features"
 )
 
-// TestMonitorSecretRotation checks same-name credential updates for both monitor
-// types. Setup adds a generated namespace to the allocator watches with scoped
-// RBAC. Cleanup restores the watches and deletes the namespace, even on failure.
+// TestMonitorSecretRotation checks same-name credential updates followed by
+// Collector rollout restarts for both monitor types. Setup adds a generated
+// namespace to the allocator watches with scoped RBAC. Cleanup restores the
+// watches and deletes the namespace, even on failure.
 func TestMonitorSecretRotation(t *testing.T) {
 	var namespace string
 	var client kubernetes.Interface
@@ -74,6 +81,10 @@ func TestMonitorSecretRotation(t *testing.T) {
 			updated, err := client.CoreV1().Secrets(namespace).Update(ctx, secret, metav1.UpdateOptions{})
 			require.NoError(t, err)
 			require.Equal(t, originalUID, updated.UID, "rotation must update the existing Secret")
+			for _, collector := range []string{"nktp-daemonset", "nktp-nodeless-metrics"} {
+				waitForAllocatorCredential(ctx, t, c, client, collector, namespace, kind, "example-token-v2")
+			}
+			restartMonitorCollectors(ctx, t, c, client)
 			waitForMonitorCredential(ctx, t, client, namespace, kind, "v2")
 			require.NoError(t, c.Client().Resources(namespace).Get(ctx, kind, namespace, monitor))
 			require.Equal(t, originalMonitor.GetUID(), monitor.GetUID())
@@ -83,7 +94,7 @@ func TestMonitorSecretRotation(t *testing.T) {
 		}
 	}
 	f := features.NewWithDescription("MonitorSecretRotation",
-		"ServiceMonitor and PodMonitor scrapes adopt same-name Secret updates with namespace-scoped watches, without monitor edits or NKTP restarts during rotation.").
+		"ServiceMonitor and PodMonitor scrapes adopt same-name Secret updates with namespace-scoped watches, after Collector rollout restarts, without monitor edits or allocator restarts.").
 		WithLabel("execution", "serial").
 		WithSetup("CreatingRuntimeNamespace", func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
 			var err error
@@ -146,20 +157,18 @@ func TestMonitorSecretRotation(t *testing.T) {
 				} else {
 					originalWatches[name] = nil
 				}
-				watched, _, err := unstructured.NestedStringSlice(collector.Object, "spec", "targetAllocator", "prometheusCR", "secretNamespaces")
-				require.NoError(t, err)
-				if len(watched) == 0 {
-					watched = []string{c.Namespace()} // Preserve the implicit release namespace watch.
-				}
-				require.NoError(t, setMonitorSecretNamespaces(ctx, c, client, name, append(watched, namespace)))
+				// Every watched namespace needs Secret list/watch access. This test
+				// grants it only in its generated namespace and restores the original
+				// watches during cleanup.
+				require.NoError(t, setMonitorSecretNamespaces(ctx, c, client, name, []string{namespace}))
 			}
 			_, err := waitForCollectors(ctx, c)
 			require.NoError(t, err)
-			// Establish both scrape paths before recording the no-restart baseline.
+			// Establish both scrape paths before recording the allocator baseline.
 			for _, kind := range []string{"servicemonitor", "podmonitor"} {
 				waitForMonitorCredential(ctx, t, client, namespace, kind, "v1")
 			}
-			before = monitorCredentialWorkloads(ctx, t, c, client)
+			before = monitorCredentialAllocatorState(ctx, t, c, client)
 			return ctx
 		}).
 		AssessWithDescription("NamespaceOnlySecretAccess", "Allocators can get, list, and watch Secrets in the monitored namespace but cannot read Secrets in an unrelated namespace or list/watch them cluster-wide.", func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
@@ -195,14 +204,14 @@ func TestMonitorSecretRotation(t *testing.T) {
 			}
 			return ctx
 		}).
-		AssessWithDescription("SameNameSecretRotation", "Both monitor types adopt same-name Secret updates without monitor edits or NKTP workload changes.", func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
+		AssessWithDescription("SameNameSecretRotation", "Both monitor types adopt same-name Secret updates after Collector rollout restarts, without monitor edits or allocator changes.", func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
 			// Keep the monitor checks independent so one failure does not hide the other.
 			for _, monitor := range []struct{ name, kind string }{{"servicemonitor", "ServiceMonitor"}, {"podmonitor", "PodMonitor"}} {
 				t.Run(monitor.kind, func(t *testing.T) {
 					assess(monitor.name, monitor.kind)(ctx, t, c)
 				})
 			}
-			require.Equal(t, before, monitorCredentialWorkloads(ctx, t, c, client))
+			require.Equal(t, before, monitorCredentialAllocatorState(ctx, t, c, client))
 			return ctx
 		}).
 		WithTeardown("RestoringWatchesAndDeletingNamespace", func(ctx context.Context, t *testing.T, _ *envconf.Config) context.Context {
@@ -260,6 +269,125 @@ func setMonitorSecretNamespaces(ctx context.Context, c *envconf.Config, client k
 	return funcs.WaitForDeployment(ctx, funcs.DeploymentWaitOptions{Name: deployment.Name, Namespace: c.Namespace(), Client: c.Client(), Rollout: true})
 }
 
+// waitForAllocatorCredential confirms the Secret watch has refreshed the allocator
+// before a Collector restart can fetch and cache its scrape configuration.
+func waitForAllocatorCredential(ctx context.Context, t *testing.T, c *envconf.Config, client kubernetes.Interface, collector, namespace, monitor, credential string) {
+	t.Helper()
+	deployment, err := client.AppsV1().Deployments(c.Namespace()).Get(ctx, collector+"-targetallocator", metav1.GetOptions{})
+	require.NoError(t, err)
+	selector, err := metav1.LabelSelectorAsSelector(deployment.Spec.Selector)
+	require.NoError(t, err)
+	pods, err := client.CoreV1().Pods(c.Namespace()).List(ctx, metav1.ListOptions{LabelSelector: selector.String()})
+	require.NoError(t, err)
+	require.Len(t, pods.Items, 1, "allocator rollout must have settled")
+	pod := pods.Items[0]
+	var httpsPort int32
+	for _, container := range pod.Spec.Containers {
+		for _, port := range container.Ports {
+			if port.Name == "https" {
+				httpsPort = port.ContainerPort
+			}
+		}
+	}
+	require.NotZero(t, httpsPort)
+	transport, upgrader, err := spdy.RoundTripperFor(c.Client().RESTConfig())
+	require.NoError(t, err)
+	url := client.CoreV1().RESTClient().Post().Resource("pods").Namespace(c.Namespace()).Name(pod.Name).SubResource("portforward").URL()
+	dialer := spdy.NewDialer(upgrader, &http.Client{Transport: transport}, http.MethodPost, url)
+	stop, ready := make(chan struct{}), make(chan struct{})
+	forwarder, err := portforward.New(dialer, []string{fmt.Sprintf("0:%d", httpsPort)}, stop, ready, io.Discard, io.Discard)
+	require.NoError(t, err)
+	done := make(chan error, 1)
+	go func() { done <- forwarder.ForwardPorts() }()
+	defer func() {
+		close(stop)
+		forwarder.Close()
+	}()
+	select {
+	case <-ready:
+	case err := <-done:
+		t.Fatalf("starting allocator port forward: %v", err)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	case <-time.After(30 * time.Second):
+		t.Fatal("timed out starting allocator port forward")
+	}
+	ports, err := forwarder.GetPorts()
+	require.NoError(t, err)
+	require.Len(t, ports, 1)
+	secret, err := client.CoreV1().Secrets(c.Namespace()).Get(ctx, collector+"-ta-client-cert", metav1.GetOptions{})
+	require.NoError(t, err)
+	certificate, err := tls.X509KeyPair(secret.Data["tls.crt"], secret.Data["tls.key"])
+	require.NoError(t, err)
+	roots := x509.NewCertPool()
+	require.True(t, roots.AppendCertsFromPEM(secret.Data["ca.crt"]))
+	httpTransport := &http.Transport{TLSClientConfig: &tls.Config{
+		MinVersion: tls.VersionTLS12, RootCAs: roots, Certificates: []tls.Certificate{certificate}, ServerName: collector + "-targetallocator",
+	}}
+	defer httpTransport.CloseIdleConnections()
+	httpClient := &http.Client{Transport: httpTransport, Timeout: 5 * time.Second}
+	var lastErr error
+	err = wait.For(func(ctx context.Context) (bool, error) {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("https://127.0.0.1:%d/scrape_configs", ports[0].Local), http.NoBody)
+		if err != nil {
+			return false, err
+		}
+		response, err := httpClient.Do(request)
+		if err != nil {
+			lastErr = err
+			return false, nil
+		}
+		defer response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			lastErr = fmt.Errorf("allocator returned HTTP %d", response.StatusCode)
+			return false, nil
+		}
+		var jobs map[string]struct {
+			Authorization struct {
+				Credentials string `json:"credentials"`
+			} `json:"authorization"`
+		}
+		if err := json.NewDecoder(response.Body).Decode(&jobs); err != nil {
+			// Do not include response data: scrape configurations contain credentials.
+			lastErr = fmt.Errorf("cannot decode allocator scrape configuration")
+			return false, nil
+		}
+		for name, job := range jobs {
+			if strings.Contains(name, "/"+namespace+"/"+monitor+"/") {
+				return job.Authorization.Credentials == credential, nil
+			}
+		}
+		return false, nil
+	}, wait.WithContext(ctx), wait.WithTimeout(2*time.Minute), wait.WithInterval(time.Second), wait.WithImmediate())
+	require.NoError(t, err, "waiting for %s to refresh the %s credential; last request error: %v", collector, monitor, lastErr)
+}
+
+// restartMonitorCollectors uses the same Pod template annotation as kubectl
+// rollout restart, then waits for each affected Collector workload to roll out.
+func restartMonitorCollectors(ctx context.Context, t *testing.T, c *envconf.Config, client kubernetes.Interface) {
+	t.Helper()
+	patch, err := json.Marshal(map[string]any{"spec": map[string]any{"template": map[string]any{"metadata": map[string]any{
+		"annotations": map[string]string{"kubectl.kubernetes.io/restartedAt": time.Now().UTC().Format(time.RFC3339Nano)},
+	}}}})
+	require.NoError(t, err)
+	_, err = client.AppsV1().DaemonSets(c.Namespace()).Patch(ctx, "nktp-daemonset-collector", types.MergePatchType, patch, metav1.PatchOptions{})
+	require.NoError(t, err)
+	require.NoError(t, funcs.WaitForDaemonSet(ctx, funcs.DaemonSetWaitOptions{Name: "nktp-daemonset-collector", Namespace: c.Namespace(), Client: c.Client()}))
+	statefulSet, err := client.AppsV1().StatefulSets(c.Namespace()).Patch(ctx, "nktp-nodeless-metrics-collector", types.MergePatchType, patch, metav1.PatchOptions{})
+	require.NoError(t, err)
+	err = wait.For(func(ctx context.Context) (bool, error) {
+		current, err := client.AppsV1().StatefulSets(c.Namespace()).Get(ctx, statefulSet.Name, metav1.GetOptions{})
+		if err != nil {
+			return false, err
+		}
+		return current.Status.ObservedGeneration >= statefulSet.Generation &&
+			current.Status.UpdatedReplicas == *current.Spec.Replicas &&
+			current.Status.ReadyReplicas == *current.Spec.Replicas &&
+			current.Status.CurrentRevision == current.Status.UpdateRevision, nil
+	}, wait.WithContext(ctx), wait.WithTimeout(3*time.Minute), wait.WithInterval(5*time.Second), wait.WithImmediate())
+	require.NoError(t, err, "waiting for nodeless Collector rollout restart")
+}
+
 func waitForMonitorCredential(ctx context.Context, t *testing.T, client kubernetes.Interface, namespace, monitor, revision string) {
 	t.Helper()
 	since := metav1.Now()
@@ -283,7 +411,7 @@ func waitForMonitorCredential(ctx context.Context, t *testing.T, client kubernet
 	require.NoError(t, err, "waiting for %s authenticated scrapes with %s; recent results: %s; last log error: %v", monitor, revision, last, lastErr)
 }
 
-func monitorCredentialWorkloads(ctx context.Context, t *testing.T, c *envconf.Config, client kubernetes.Interface) map[string]string {
+func monitorCredentialAllocatorState(ctx context.Context, t *testing.T, c *envconf.Config, client kubernetes.Interface) map[string]string {
 	t.Helper()
 	state := map[string]string{}
 	for _, name := range []string{"nktp-daemonset", "nktp-nodeless-metrics"} {
@@ -295,7 +423,7 @@ func monitorCredentialWorkloads(ctx context.Context, t *testing.T, c *envconf.Co
 	pods, err := client.CoreV1().Pods(c.Namespace()).List(ctx, metav1.ListOptions{})
 	require.NoError(t, err)
 	for _, pod := range pods.Items {
-		if !strings.HasPrefix(pod.Name, "nktp-daemonset-") && !strings.HasPrefix(pod.Name, "nktp-nodeless-metrics-") {
+		if !strings.HasPrefix(pod.Name, "nktp-daemonset-targetallocator-") && !strings.HasPrefix(pod.Name, "nktp-nodeless-metrics-targetallocator-") {
 			continue
 		}
 		restarts := int32(0)
