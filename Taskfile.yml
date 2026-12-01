@@ -103,6 +103,9 @@ tasks:
   test:namespace-labeling:
     desc: Verify namespace labeling preserves correct labels and propagates API failures
     dir: tests
+    preconditions:
+      - sh: command -v kubectl
+        msg: kubectl must be on PATH; this test runs the hook's kubectl command on the host
     cmds:
       - go test -tags integration -count=1 -run '^TestNamespaceLabeling$' ./integration
 
