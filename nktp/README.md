@@ -118,8 +118,9 @@ helm install "$NKTP_RELEASE" ./nktp --namespace "$NKTP_NAMESPACE" \
 Helm waits for the Job before creating or updating ordinary chart resources.
 The Job runs as non-root under the `restricted` Pod Security level, with access
 limited to reading and patching that namespace. The installer needs permission
-to create the helper ServiceAccount, ClusterRole and ClusterRoleBinding and
-grant `get`/`patch` access to the release namespace.
+to create and delete the hook Job, ServiceAccount, ClusterRole and
+ClusterRoleBinding, and grant `get`/`patch` access to the release namespace.
+Helm deletes hook resources before recreating them and deletes successful Jobs.
 
 Uninstalling NKTP leaves the namespace and its labels in place. The successful
 Job is removed; its helper ServiceAccount and RBAC hooks remain between runs

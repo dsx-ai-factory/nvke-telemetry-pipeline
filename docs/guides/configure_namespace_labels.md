@@ -32,8 +32,10 @@ start under `restricted` Pod Security enforcement. It only gets permission to
 read and patch the release namespace; it does not change namespace ownership.
 `task install` already passes `--create-namespace`.
 
-The installer must be allowed to create the helper ServiceAccount, ClusterRole
-and ClusterRoleBinding and grant `get`/`patch` access to the release namespace.
+The installer must be allowed to create and delete the hook Job, ServiceAccount,
+ClusterRole and ClusterRoleBinding, and grant `get`/`patch` access to the release
+namespace. Helm deletes hook resources before recreating them and deletes
+successful Jobs.
 Override `namespace.labeling.image` to choose a kubectl image, or
 `global.imageRegistry` to use a mirror. Set `namespace.labeling.resources` to
 adjust the Job's requests and limits.

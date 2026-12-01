@@ -106,6 +106,7 @@ func TestNamespaceLabeling(t *testing.T) {
 			defer cancel()
 			cmd := exec.CommandContext(ctx, container.Command[0], args...)
 			output, err := cmd.CombinedOutput()
+			require.NoError(t, ctx.Err(), "kubectl must finish before its deadline: %s", output)
 			if tc.getError || tc.patchError {
 				require.Error(t, err, "%s", output)
 			} else {
