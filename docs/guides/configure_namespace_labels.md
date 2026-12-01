@@ -4,18 +4,13 @@ NKTP does not create or own its release namespace. The namespace must have
 `pod-security.kubernetes.io/enforce: privileged` before NKTP workloads start,
 because the node Collector and node-exporter use host paths and namespaces.
 
-If your platform already manages namespace metadata, configure this label there
-and leave `namespace.labeling.enabled: false` (the default).
+A pre-install and pre-upgrade Job always ensures this label is `privileged`.
+When the value is already correct, kubectl sends an empty merge patch, preserving
+the original field manager. Missing or different values are set to `privileged`.
+Remove any previous `namespace.labeling.enabled` setting from your overrides;
+this switch is no longer supported.
 
-## Enable labeling with Helm
-
-For Helm to configure the label, add this to your overrides file:
-
-```yaml
-namespace:
-  labeling:
-    enabled: true
-```
+## Install with Helm
 
 Run checkout commands from the repository root after reviewing the chart's
 [prerequisites](../../nktp/README.md#prerequisites) and
@@ -35,9 +30,7 @@ Helm creates the namespace before storing its release, then runs the labeling
 Job before NKTP workloads. The same idempotent Job runs before upgrades and can
 start under `restricted` Pod Security enforcement. It only gets permission to
 read and patch the release namespace; it does not change namespace ownership.
-`task install` honors this setting in its values file and already passes
-`--create-namespace`. When upgrading with `--reset-values`, keep the option in
-your overrides file if you want the hook to run again.
+`task install` already passes `--create-namespace`.
 
 The installer must be allowed to create the helper ServiceAccount, ClusterRole
 and ClusterRoleBinding and grant `get`/`patch` access to the release namespace.
@@ -52,14 +45,13 @@ destination namespace first. Argo CD
 [maps the Helm hooks to PreSync](https://argo-cd.readthedocs.io/en/stable/user-guide/helm/#helm-hooks).
 For Kustomize, kapp and other render-and-apply tools, arrange for the hook's
 ServiceAccount and RBAC to exist before the Job, and wait for the Job before
-applying workloads. If the integration cannot enforce this ordering, manage
-the namespace label through platform automation and leave the hook disabled.
+applying workloads.
 
 ## Uninstall and cleanup
 
-Uninstalling NKTP or disabling the hook leaves the namespace and its label
+Uninstalling NKTP leaves the namespace and its label
 unchanged. Successful hook Jobs are deleted automatically. The helper
-ServiceAccount and RBAC remain between runs; the next enabled install or
+ServiceAccount and RBAC remain between runs; the next install or
 upgrade recreates them. After uninstalling, you can remove these helpers
 separately using the release and namespace settings above:
 

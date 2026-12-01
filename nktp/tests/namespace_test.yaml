@@ -5,22 +5,14 @@ suite: Release namespace labeling
 templates:
   - templates/namespace-labeling.yaml
 tests:
-  - it: does not add resources by default
+  - it: always renders the labeling Job and its RBAC with default values
     asserts:
       - hasDocuments:
-          count: 0
-  - it: does not add resources when explicitly disabled
-    set:
-      namespace.labeling.enabled: false
-    asserts:
-      - hasDocuments:
-          count: 0
+          count: 4
   - it: renders labeling hooks without a Namespace resource
     release:
       name: telemetry
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     asserts:
       - hasDocuments:
           count: 4
@@ -37,8 +29,6 @@ tests:
   - it: grants only get and patch access to the release namespace
     release:
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: ClusterRole
@@ -61,8 +51,6 @@ tests:
   - it: creates the service account before the labeling Job
     release:
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: ServiceAccount
@@ -80,8 +68,6 @@ tests:
     release:
       name: telemetry
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: ClusterRoleBinding
@@ -108,8 +94,6 @@ tests:
     release:
       name: telemetry
       namespace: custom-telemetry
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: Job
@@ -147,8 +131,6 @@ tests:
           path: spec.backoffLimit
           value: 3
   - it: can start under restricted Pod Security enforcement
-    set:
-      namespace.labeling.enabled: true
     documentSelector:
       path: kind
       value: Job
@@ -171,7 +153,6 @@ tests:
               drop: [ALL]
   - it: honors image and resource overrides
     set:
-      namespace.labeling.enabled: true
       namespace.labeling.image:
         registry: mirror.example.com
         repository: tools/kubectl
@@ -193,7 +174,6 @@ tests:
             limits: {cpu: 200m, memory: 256Mi}
   - it: honors the global image registry
     set:
-      namespace.labeling.enabled: true
       global.imageRegistry: mirror.example.com
     documentSelector:
       path: kind
@@ -202,18 +182,12 @@ tests:
       - matchRegex:
           path: spec.template.spec.containers[0].image
           pattern: '^mirror\.example\.com/kubectl:v[0-9]+\.[0-9]+\.[0-9]+$'
-  - it: rejects a quoted false value
+  - it: rejects the removed namespace labeling switch
     set:
-      namespace.labeling.enabled: "false"
+      namespace.labeling.enabled: false
     asserts:
       - failedTemplate:
-          errorPattern: '/namespace/labeling/enabled.*got string, want boolean'
-  - it: rejects a quoted true value
-    set:
-      namespace.labeling.enabled: "true"
-    asserts:
-      - failedTemplate:
-          errorPattern: '/namespace/labeling/enabled.*got string, want boolean'
+          errorPattern: '/namespace/labeling.*additional properties.*enabled.*not allowed'
   - it: rejects the removed namespace creation option
     set:
       namespace.create: true

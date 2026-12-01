@@ -95,45 +95,35 @@ kubectl -n "$NKTP_NAMESPACE" get opentelemetrycollector
 kubectl -n "$NKTP_NAMESPACE" get certificate
 ```
 
-### Optional namespace labeling
+### Namespace labeling
 
-The namespace and its lifecycle belong to the platform or installer. Leave
-`namespace.labeling.enabled: false` (the default) when platform automation
-already applies the required Pod Security label.
+A `pre-install,pre-upgrade` Job always ensures
+`pod-security.kubernetes.io/enforce=privileged` on the release namespace before
+NKTP workloads start. If the label already has that value, kubectl sends an
+empty merge patch, preserving the original field manager. Missing or different values are
+set to `privileged`. There is no enable switch; remove any previous
+`namespace.labeling.enabled` setting from your values files before upgrading.
 
-For Helm to apply the label before workloads are created, enable:
-
-```yaml
-namespace:
-  labeling:
-    enabled: true
-```
-
-After building dependencies as above, install with the same release, namespace
-and values-file settings. The `kubectl create namespace` and `kubectl label`
-commands can be replaced by:
+The namespace and its lifecycle belong to the platform or installer. The chart
+never renders a Namespace or modifies its ownership metadata. Use an existing
+namespace or `--create-namespace`; `task install` already passes that flag.
+After building dependencies, the manual namespace commands above can be replaced by:
 
 ```bash
 helm install "$NKTP_RELEASE" ./nktp --namespace "$NKTP_NAMESPACE" \
-  --create-namespace --values "$NKTP_VALUES_FILE" \
-  --set namespace.labeling.enabled=true --wait
+  --create-namespace --values "$NKTP_VALUES_FILE" --wait
 ```
 
-A `pre-install,pre-upgrade` Job idempotently sets
-`pod-security.kubernetes.io/enforce=privileged` on the release namespace. Helm
-waits for it to succeed before creating or updating ordinary chart resources.
+Helm waits for the Job before creating or updating ordinary chart resources.
 The Job runs as non-root under the `restricted` Pod Security level, with access
-limited to reading and patching that namespace. Helm still needs the namespace
-before executing hooks, so use an existing namespace or `--create-namespace`.
-`task install` already passes that flag and honors the labeling option in values.
-The installer needs permission to create the helper ServiceAccount, ClusterRole
-and ClusterRoleBinding and grant `get`/`patch` access to the release namespace.
+limited to reading and patching that namespace. The installer needs permission
+to create the helper ServiceAccount, ClusterRole and ClusterRoleBinding and
+grant `get`/`patch` access to the release namespace.
 
-The chart never renders a Namespace or modifies its ownership metadata.
-Uninstalling NKTP or disabling the hook leaves the namespace and its labels in
-place. The successful Job is removed; its helper ServiceAccount and RBAC hooks
-remain between runs and are recreated on the next enabled install or upgrade.
-They can be removed separately after uninstalling.
+Uninstalling NKTP leaves the namespace and its labels in place. The successful
+Job is removed; its helper ServiceAccount and RBAC hooks remain between runs
+and are recreated on the next install or upgrade. They can be removed
+separately after uninstalling.
 
 Set `namespace.labeling.image` to override the kubectl image, or use
 `global.imageRegistry` for a registry mirror. Configure the Job's resource
@@ -143,8 +133,6 @@ For Argo CD, create the destination namespace through the Application's
 `CreateNamespace=true` sync option or platform automation; Helm's pre-install
 and pre-upgrade hooks map to Argo CD's PreSync phase. Other render-and-apply
 tools must arrange hook resource ordering and wait for the Job themselves.
-If that ordering is unavailable, keep the hook disabled and label the namespace
-through platform automation before applying NKTP workloads.
 
 ### Upgrading
 
@@ -276,8 +264,7 @@ helm upgrade "$NKTP_RELEASE" nvidia/nktp --version "$NKTP_VERSION" \
 it with `-f`. Include all custom settings you want to keep. Merge custom volume
 and mount entries into any example lists before applying them.
 
-Edit the values file path below, then upgrade. Keep
-`namespace.labeling.enabled: true` in the values file if Helm manages these labels:
+Edit the values file path below, then upgrade:
 
 ```bash
 NKTP_VALUES_FILE=/path/to/my-values.yaml
@@ -522,7 +509,7 @@ The table explains when each image runs; Helm test images are excluded.
 | `quay.io/prometheus/blackbox-exporter:v0.29.1` | Runs only when `blackbox-exporter.enabled=true` |
 | `quay.io/prometheus/node-exporter:v1.13.1` | Runs only when `node-exporter.enabled=true` |
 | `registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0` | Runs only when `kube-state-metrics.enabled=true` |
-| `registry.k8s.io/kubectl:v1.35.11` | Runs before install or upgrade when `namespace.labeling.enabled=true`; Runs before uninstall; Runs during Helm hooks: post-delete |
+| `registry.k8s.io/kubectl:v1.35.11` | Runs before install or upgrade; Runs before uninstall; Runs during Helm hooks: post-delete |
 | `registry.k8s.io/metrics-server/metrics-server:v0.9.0` | Runs only when `metrics-server.enabled=true` |
 
 <!-- END IMAGE INVENTORY -->
