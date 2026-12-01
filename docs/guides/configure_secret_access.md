@@ -278,14 +278,40 @@ mark the Secret immutable if you intend to rotate it in place.
 1. Configure the metrics endpoint to accept the replacement credential. Retain
    the old credential during the transition if the endpoint supports overlap.
 2. Update the `token` key of `scrape-credentials` in the monitored namespace.
-3. Allow time for the allocator's Secret watch, Collector configuration refresh,
-   and scrape interval. Check that the endpoint receives the replacement
-   credential.
-4. Revoke the old credential only after all affected scrapers use the replacement.
+3. Allow the allocator's Secret watch to process the update, then restart the
+   Collector pools that scrape the affected monitor using the commands below.
+4. Confirm that all affected scrapers use the replacement credential, then revoke
+   the old credential.
 
-Credential updates propagate asynchronously through the allocator and
-Collector. With a healthy namespace watch, rotation does not require a monitor
-edit, NKTP Helm upgrade, or restart.
+The bundled Collector can retain the old credential after a Secret-only update.
+A Collector rollout restart reloads the allocator's scrape configuration without
+changing the monitor or Secret name. Restart the scraping Collectors; restarting
+only the Target Allocator is insufficient. Scraping is briefly interrupted on
+each restarting Collector.
+
+For ordinary monitors, restart the node and nodeless Collector pools. Edit the
+release namespace if needed:
+
+```bash
+NKTP_NAMESPACE=nktp
+
+kubectl --kubeconfig "$KUBECONFIG_FILE" -n "$NKTP_NAMESPACE" \
+  rollout restart daemonset/nktp-daemonset-collector statefulset/nktp-nodeless-metrics-collector
+kubectl --kubeconfig "$KUBECONFIG_FILE" -n "$NKTP_NAMESPACE" \
+  rollout status daemonset/nktp-daemonset-collector --timeout=5m
+kubectl --kubeconfig "$KUBECONFIG_FILE" -n "$NKTP_NAMESPACE" \
+  rollout status statefulset/nktp-nodeless-metrics-collector --timeout=5m
+```
+
+For monitors labeled `nktp.nvidia.io/large-target: "true"`, restart the large-target
+pool instead:
+
+```bash
+kubectl --kubeconfig "$KUBECONFIG_FILE" -n "$NKTP_NAMESPACE" \
+  rollout restart statefulset/nktp-large-target-metrics-collector
+kubectl --kubeconfig "$KUBECONFIG_FILE" -n "$NKTP_NAMESPACE" \
+  rollout status statefulset/nktp-large-target-metrics-collector --timeout=5m
+```
 
 ## Grant cluster-wide credential access
 
