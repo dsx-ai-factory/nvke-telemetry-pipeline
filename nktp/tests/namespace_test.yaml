@@ -182,6 +182,71 @@ tests:
       - matchRegex:
           path: spec.template.spec.containers[0].image
           pattern: '^mirror\.example\.com/kubectl:v[0-9]+\.[0-9]+\.[0-9]+$'
+  - it: tolerates all taints by default without requiring registry credentials
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - equal:
+          path: spec.template.spec.tolerations
+          value: [{operator: Exists}]
+      - notExists:
+          path: spec.template.spec.imagePullSecrets
+  - it: replaces the default tolerations with custom scheduling constraints
+    set:
+      namespace.labeling.tolerations:
+        - key: dedicated
+          operator: Equal
+          value: telemetry
+          effect: NoSchedule
+        - key: maintenance
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 60
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: dedicated
+              operator: Equal
+              value: telemetry
+              effect: NoSchedule
+            - key: maintenance
+              operator: Exists
+              effect: NoExecute
+              tolerationSeconds: 60
+  - it: allows opting out of the broad toleration
+    set:
+      namespace.labeling.tolerations: []
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - notExists:
+          path: spec.template.spec.tolerations
+  - it: uses shared registry credentials with a private image registry
+    set:
+      global.imageRegistry: mirror.example.com
+      global.imagePullSecrets: [{name: registry-a}, {name: registry-b}]
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^mirror\.example\.com/kubectl:v[0-9]+\.[0-9]+\.[0-9]+$'
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value: [{name: registry-a}, {name: registry-b}]
+  - it: rejects non-list tolerations
+    set:
+      namespace.labeling.tolerations: invalid
+    asserts:
+      - failedTemplate:
+          errorPattern: '/namespace/labeling/tolerations.*got string, want array'
   - it: rejects the removed namespace labeling switch
     set:
       namespace.labeling.enabled: false

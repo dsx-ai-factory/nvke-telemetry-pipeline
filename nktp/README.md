@@ -135,6 +135,13 @@ Set `namespace.labeling.image` to override the kubectl image, or use
 `global.imageRegistry` for a registry mirror. Configure the Job's resource
 requests and limits with `namespace.labeling.resources`.
 
+The hook tolerates all taints by default, including `NoSchedule` and `NoExecute`.
+Set `namespace.labeling.tolerations` to replace this list, or `[]` to use
+Kubernetes' default tolerations. For private registries, set
+`global.imagePullSecrets: [{name: registry-credentials}]`. These Secrets must
+already exist in the release namespace before install or upgrade; ordinary
+chart resources are created after the pre-install hook.
+
 For Argo CD, create the destination namespace through the Application's
 `CreateNamespace=true` sync option or platform automation; Helm's pre-install
 and pre-upgrade hooks map to Argo CD's PreSync phase. Other render-and-apply

@@ -70,6 +70,14 @@ spec:
       serviceAccountName: {{ $name }}
       automountServiceAccountToken: true
       restartPolicy: Never
+      {{- with .Values.namespace.labeling.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532

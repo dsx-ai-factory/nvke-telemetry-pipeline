@@ -44,6 +44,35 @@ Override `namespace.labeling.image` to choose a kubectl image, or
 `global.imageRegistry` to use a mirror. Set `namespace.labeling.resources` to
 adjust the Job's requests and limits.
 
+## Scheduling and private registries
+
+The mandatory hook defaults to `tolerations: [{operator: Exists}]` so it can
+run on fully tainted clusters, including nodes with `NoExecute` taints.
+Replace `namespace.labeling.tolerations` with a narrower list if needed; an
+empty list uses Kubernetes' default tolerations.
+
+The hook Pod uses `global.imagePullSecrets`. For example, add these values to
+your overrides file, replacing the taint key and existing Secret name:
+
+```yaml
+namespace:
+  labeling:
+    tolerations:
+      - key: dedicated
+        operator: Equal
+        value: telemetry
+        effect: NoSchedule
+global:
+  imagePullSecrets:
+    - name: registry-credentials
+```
+
+Registry Secrets must exist in the release namespace before the pre-install
+or pre-upgrade hook runs. Provision the namespace and Secrets through platform
+automation before installing; a Secret created as an ordinary chart resource
+is unavailable to the pre-install hook. When using a private registry, also set
+`global.imageRegistry` or `namespace.labeling.image` to its image location.
+
 ## Deployment integrations
 
 For Argo CD, use `CreateNamespace=true` or platform automation to create the

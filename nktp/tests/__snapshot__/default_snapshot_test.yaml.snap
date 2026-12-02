@@ -3984,6 +3984,8 @@ matches the snapshot with default values:
             seccompProfile:
               type: RuntimeDefault
           serviceAccountName: RELEASE-NAME-ns-labels-7518b1b9
+          tolerations:
+            - operator: Exists
           volumes:
             - emptyDir: {}
               name: tmp
