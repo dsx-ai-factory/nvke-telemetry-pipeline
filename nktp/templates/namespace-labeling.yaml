@@ -96,7 +96,7 @@ spec:
             - namespace
             - {{ .Release.Namespace | quote }}
             - pod-security.kubernetes.io/enforce=privileged
-            - --overwrite=true
+            - --field-manager=nktp-namespace-labeling
           env:
             - name: HOME
               value: /tmp

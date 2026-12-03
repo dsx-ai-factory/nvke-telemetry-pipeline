@@ -3951,7 +3951,7 @@ matches the snapshot with default values:
                 - namespace
                 - NAMESPACE
                 - pod-security.kubernetes.io/enforce=privileged
-                - --overwrite=true
+                - --field-manager=nktp-namespace-labeling
               command:
                 - kubectl
               env:

@@ -120,7 +120,7 @@ tests:
             - namespace
             - custom-telemetry
             - pod-security.kubernetes.io/enforce=privileged
-            - --overwrite=true
+            - --field-manager=nktp-namespace-labeling
       - matchRegex:
           path: spec.template.spec.containers[0].image
           pattern: '^registry\.k8s\.io/kubectl:v[0-9]+\.[0-9]+\.[0-9]+$'

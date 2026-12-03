@@ -28,7 +28,8 @@ import (
 )
 
 // TestNamespaceLabeling executes the rendered hook against a fake API to verify
-// that correct labels produce empty patches and API failures propagate.
+// that correct labels preserve ownership, conflicting labels prevent writes,
+// and API failures propagate.
 func TestNamespaceLabeling(t *testing.T) {
 	rendered := command(t, "helm", "template", "nktp", "../../nktp", "--namespace", "telemetry",
 		"--show-only", "templates/namespace-labeling.yaml")
@@ -50,11 +51,12 @@ func TestNamespaceLabeling(t *testing.T) {
 	for _, tc := range []struct {
 		name, label          string
 		getError, patchError bool
+		conflict             bool
 	}{
 		{name: "already privileged", label: "privileged"},
 		{name: "missing label"},
-		{name: "restricted label", label: "restricted"},
-		{name: "baseline label", label: "baseline"},
+		{name: "restricted label", label: "restricted", conflict: true},
+		{name: "baseline label", label: "baseline", conflict: true},
 		{name: "read failure", getError: true},
 		{name: "patch failure", patchError: true},
 	} {
@@ -85,6 +87,9 @@ func TestNamespaceLabeling(t *testing.T) {
 						namespaceRead.Store(true)
 					}
 					if r.Method == http.MethodPatch {
+						if manager := r.URL.Query().Get("fieldManager"); manager != "nktp-namespace-labeling" {
+							t.Errorf("unexpected patch field manager: %q", manager)
+						}
 						var patch map[string]any
 						if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
 							t.Error(err)
@@ -113,6 +118,13 @@ func TestNamespaceLabeling(t *testing.T) {
 			output, err := cmd.CombinedOutput()
 			require.NoError(t, ctx.Err(), "kubectl must finish before its deadline: %s", output)
 			require.True(t, namespaceRead.Load(), "kubectl must read the namespace from the API: %s", output)
+			if tc.conflict {
+				require.Error(t, err, "%s", output)
+				require.Contains(t, string(output), "already has a value ("+tc.label+")")
+				require.Contains(t, string(output), "--overwrite is false")
+				require.Empty(t, patches, "a conflicting label must prevent patching")
+				return
+			}
 			if tc.getError || tc.patchError {
 				require.Error(t, err, "%s", output)
 				require.Contains(t, string(output), "test access denied")

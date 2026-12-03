@@ -10,6 +10,7 @@ targetAllocatorClusterSecretAccess: false
 # Ensure the release namespace has privileged Pod Security enforcement before workloads.
 # Helm must still create the namespace with --create-namespace, or it must exist.
 # An already-correct label produces an empty patch, preserving its field manager.
+# A different value fails the hook instead of overriding the platform's policy.
 namespace:
   labeling:
     # Allow this mandatory hook to run on fully tainted clusters, including NoExecute taints.

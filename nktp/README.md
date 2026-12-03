@@ -80,7 +80,7 @@ helm repo add prometheus-community https://prometheus-community.github.io/helm-c
 helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/
 helm dependency build nktp
 kubectl create namespace "$NKTP_NAMESPACE"
-kubectl label namespace "$NKTP_NAMESPACE" pod-security.kubernetes.io/enforce=privileged --overwrite
+kubectl label namespace "$NKTP_NAMESPACE" pod-security.kubernetes.io/enforce=privileged
 helm install "$NKTP_RELEASE" ./nktp --namespace "$NKTP_NAMESPACE" \
   --values "$NKTP_VALUES_FILE" --wait
 ```
@@ -97,11 +97,14 @@ kubectl -n "$NKTP_NAMESPACE" get certificate
 
 ### Namespace labeling
 
-A `pre-install,pre-upgrade` Job always ensures
-`pod-security.kubernetes.io/enforce=privileged` on the release namespace before
-NKTP workloads start. If the label already has that value, kubectl sends an
-empty merge patch, preserving the original field manager. Missing or different values are
-set to `privileged`. There is no enable switch; remove any previous
+A `pre-install,pre-upgrade` Job checks
+`pod-security.kubernetes.io/enforce` on the release namespace before NKTP
+workloads start. If it is already `privileged`, kubectl sends an empty merge
+patch, preserving the original field manager. A missing label is added as
+`privileged` with field manager `nktp-namespace-labeling`. A different value
+fails the hook and blocks installation or upgrade without changing the label.
+Update the platform's namespace policy explicitly before retrying.
+There is no enable switch; remove any previous
 `namespace.labeling.enabled` setting from your values files before upgrading.
 Helm can retain this removed key in stored release values when upgrading with
 `--reuse-values` or without supplying new values, causing schema validation to

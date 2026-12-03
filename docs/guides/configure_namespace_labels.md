@@ -4,9 +4,13 @@ NKTP does not create or own its release namespace. The namespace must have
 `pod-security.kubernetes.io/enforce: privileged` before NKTP workloads start,
 because the node Collector and node-exporter use host paths and namespaces.
 
-A pre-install and pre-upgrade Job always ensures this label is `privileged`.
+A pre-install and pre-upgrade Job checks this label before workloads start.
 When the value is already correct, kubectl sends an empty merge patch, preserving
-the original field manager. Missing or different values are set to `privileged`.
+the original field manager. A missing label is added as `privileged` with field
+manager `nktp-namespace-labeling`. A different value fails the hook and blocks
+installation or upgrade without changing the label. Update the platform's
+namespace policy explicitly before retrying, including its source of truth if
+it is managed by GitOps.
 Remove any previous `namespace.labeling.enabled` setting from your overrides;
 this switch is no longer supported.
 Helm can retain this removed key in stored release values when upgrading with
