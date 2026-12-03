@@ -10,9 +10,9 @@ dependencies:
   version: 3.14.0
 - name: prometheus-blackbox-exporter
   repository: https://prometheus-community.github.io/helm-charts
-  version: 11.21.2
+  version: 12.0.0
 - name: nvcb
   repository: file://../nvcb/chart
   version: 0.1.0
-digest: sha256:58406ec9a0edabd317d55a2f7048e8bb29ca53b7f85fb0e92c5424d06403f001
-generated: "2026-12-03T05:35:36.331896974Z"
+digest: sha256:dd39d716ab446cf1e94254f5cc526aedf8489b4975ecd84c274ea0c46e53155a
+generated: "2026-12-03T17:06:03.093171253Z"
