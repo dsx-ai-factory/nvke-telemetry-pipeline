@@ -25,7 +25,7 @@ data:
                 self.end_headers()
                 return
             monitor = self.path.lstrip("/")
-            if monitor not in ("servicemonitor", "podmonitor"):
+            if monitor not in ("servicemonitor", "podmonitor", "nodeless"):
                 self.send_response(404)
                 self.end_headers()
                 return
@@ -136,4 +136,36 @@ spec:
         type: Bearer
         credentials:
           name: podmonitor-auth
+          key: token
+
+---
+# A selectorless Service represents an endpoint with no node association.
+apiVersion: v1
+kind: Service
+metadata:
+  name: metrics-nodeless
+  labels:
+    app: nktp-e2e-monitor-secrets-external
+spec:
+  ports:
+    - name: metrics
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: nodeless
+spec:
+  selector:
+    matchLabels:
+      app: nktp-e2e-monitor-secrets-external
+  endpoints:
+    - port: metrics
+      path: /nodeless
+      interval: 10s
+      authorization:
+        type: Bearer
+        credentials:
+          name: nodeless-auth
           key: token
