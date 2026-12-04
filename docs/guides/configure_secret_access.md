@@ -111,6 +111,11 @@ watch, and `watch` receives changes. Secret `resourceNames` restrictions do not
 work with the allocator's unfiltered namespace list/watch requests. ConfigMap
 `get` can be restricted to known object names separately.
 
+By default, monitors can also reference files mounted in Collector containers,
+including Collector credentials. Monitor authors therefore need trust beyond
+the monitored namespace. See [Restrict monitor file access](restrict_monitor_file_access.md)
+for `denyFSAccessThroughSMs` and the monitor migration required before enabling it.
+
 ### Configure Secret watching
 
 Apply the following values through your normal NKTP install
