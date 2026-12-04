@@ -9,11 +9,17 @@ SPDX-License-Identifier: Apache-2.0
     {{- $definitions := get $config "blueprints" | default dict -}}
     {{- $blueprints := .blueprints -}}
     {{- $service := get $config "service" | default dict -}}
-    {{- range $_, $pipeline := (get $service "pipelines" | default dict) -}}
+    {{- range $pipelineID, $pipeline := (get $service "pipelines" | default dict) -}}
+        {{- $signal := first (splitList "/" $pipelineID) -}}
         {{- range $kind := list "receivers" "exporters" -}}
             {{- $entries := get $blueprints $kind -}}
             {{- range $id := (get $pipeline $kind | default list) -}}
-                {{- if or (not (hasPrefix "blueprint/" $id)) (hasKey $entries $id) -}}
+                {{- if not (hasPrefix "blueprint/" $id) -}}
+                    {{- continue -}}
+                {{- end -}}
+                {{- if hasKey $entries $id -}}
+                    {{- $blueprint := get $entries $id -}}
+                    {{- $_ := set $blueprint "signals" (append $blueprint.signals $signal | uniq | sortAlpha) -}}
                     {{- continue -}}
                 {{- end -}}
                 {{- $spec := trimPrefix "blueprint/" $id -}}
@@ -33,6 +39,7 @@ SPDX-License-Identifier: Apache-2.0
                     "template" $definition.template
                     "signalsSupported" $signalsSupported
                     "values" (deepCopy $values)
+                    "signals" (list $signal)
                 ) -}}
             {{- end -}}
         {{- end -}}

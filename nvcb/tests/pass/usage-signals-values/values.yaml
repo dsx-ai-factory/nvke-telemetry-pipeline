@@ -1,0 +1,49 @@
+# .signals does not change the user-defined .values.signals parameter.
+# The receiver uses .signals; the exporter still uses .values.signals.
+blueprints:
+  receivers:
+    dynamic:
+      template: |
+        {{- $signals := .signals -}}
+        {{- if ne (toJson $signals) "[\"logs\",\"metrics\"]" -}}
+        {{- fail (printf "expected .signals [logs, metrics], got %s" (toJson $signals)) -}}
+        {{- end }}
+        {{- if ne (toJson .values.signals) "[\"traces\"]" -}}
+        {{- fail ".values.signals must remain [traces]" -}}
+        {{- end }}
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: 0.0.0.0:4317
+        pipelines:
+          {{- range $signals }}
+          {{ . }}:
+            receivers: [otlp]
+            exporters: [{{ $.forward }}]
+          {{- end }}
+  exporters:
+    explicit:
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          {{- range .values.signals }}
+          {{ . }}:
+            receivers: [{{ $.forward }}]
+            exporters: [debug]
+          {{- end }}
+receivers:
+  blueprint/dynamic:
+    signals: [traces]
+exporters:
+  blueprint/explicit:
+    signals: [logs, metrics]
+service:
+  pipelines:
+    metrics:
+      receivers: [blueprint/dynamic]
+      exporters: [blueprint/explicit]
+    logs:
+      receivers: [blueprint/dynamic]
+      exporters: [blueprint/explicit]

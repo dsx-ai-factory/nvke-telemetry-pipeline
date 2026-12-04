@@ -1,0 +1,32 @@
+# The Collector checks whether signals and components are compatible.
+# NVCB expands these pipelines even though the Collector would reject them.
+blueprints:
+  receivers:
+    dynamic:
+      template: |
+        {{- $signals := .signals -}}
+        {{- if ne (toJson $signals) "[\"custom\",\"logs\"]" -}}
+        {{- fail (printf "expected .signals [custom, logs], got %s" (toJson $signals)) -}}
+        {{- end }}
+        receivers:
+          prometheus:
+            config:
+              scrape_configs: []
+        pipelines:
+          {{- range $signals }}
+          {{ . }}:
+            receivers: [prometheus]
+            exporters: [{{ $.forward }}]
+          {{- end }}
+receivers:
+  blueprint/dynamic: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    logs:
+      receivers: [blueprint/dynamic]
+      exporters: [debug]
+    custom/team:
+      receivers: [blueprint/dynamic]
+      exporters: [debug]

@@ -1,0 +1,52 @@
+# Receiver and exporter blueprints with the same ID get separate signals.
+blueprints:
+  receivers:
+    shared:
+      template: |
+        {{- $signals := .signals -}}
+        {{- if ne (toJson $signals) "[\"logs\"]" -}}
+        {{- fail (printf "expected receiver .signals [logs], got %s" (toJson $signals)) -}}
+        {{- end }}
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: 0.0.0.0:4317
+        pipelines:
+          {{- range $signals }}
+          {{ . }}:
+            receivers: [otlp]
+            exporters: [{{ $.forward }}]
+          {{- end }}
+  exporters:
+    shared:
+      template: |
+        {{- $signals := .signals -}}
+        {{- if ne (toJson $signals) "[\"metrics\"]" -}}
+        {{- fail (printf "expected exporter .signals [metrics], got %s" (toJson $signals)) -}}
+        {{- end }}
+        exporters:
+          debug: {}
+        pipelines:
+          {{- range $signals }}
+          {{ . }}:
+            receivers: [{{ $.forward }}]
+            exporters: [debug]
+          {{- end }}
+receivers:
+  blueprint/shared/a: {}
+  otlp/native:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:5317
+exporters:
+  blueprint/shared/a: {}
+  debug/native: {}
+service:
+  pipelines:
+    logs:
+      receivers: [blueprint/shared/a]
+      exporters: [debug/native]
+    metrics:
+      receivers: [otlp/native]
+      exporters: [blueprint/shared/a]

@@ -1,0 +1,36 @@
+# Signals come from the part of the pipeline name before the first slash.
+# Metrics pipelines share one internal metrics pipeline and connector.
+blueprints:
+  receivers:
+    dynamic:
+      template: |
+        {{- $signals := .signals -}}
+        {{- if ne (toJson $signals) "[\"metrics\",\"traces\"]" -}}
+        {{- fail (printf "expected .signals [metrics, traces], got %s" (toJson $signals)) -}}
+        {{- end }}
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: 0.0.0.0:4317
+        pipelines:
+          {{- range $signals }}
+          {{ . }}:
+            receivers: [otlp]
+            exporters: [{{ $.forward }}]
+          {{- end }}
+receivers:
+  blueprint/dynamic: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    traces/stream:
+      receivers: [blueprint/dynamic]
+      exporters: [debug]
+    metrics/b:
+      receivers: [blueprint/dynamic]
+      exporters: [debug]
+    metrics/a/ingest:
+      receivers: [blueprint/dynamic]
+      exporters: [debug]

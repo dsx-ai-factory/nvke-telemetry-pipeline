@@ -1,0 +1,41 @@
+# Each instance gets only the signals of pipelines that use it.
+blueprints:
+  receivers:
+    dynamic:
+      template: |
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: {{ .values.endpoint }}
+        pipelines:
+          {{- range .signals }}
+          {{ . }}:
+            receivers: [otlp]
+            exporters: [{{ $.forward }}]
+          {{- end }}
+    unused:
+      template: '{{ fail "unreferenced blueprint must not render" }}'
+receivers:
+  blueprint/dynamic/a:
+    endpoint: 0.0.0.0:4317
+  blueprint/dynamic/b/nested:
+    endpoint: 0.0.0.0:5317
+  blueprint/unused: {}
+  otlp/native: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    logs:
+      receivers: [blueprint/dynamic/a]
+      exporters: [debug]
+    metrics:
+      receivers: [blueprint/dynamic/a]
+      exporters: [debug]
+    traces:
+      receivers: [blueprint/dynamic/b/nested]
+      exporters: [debug]
+    profiles/native:
+      receivers: [otlp/native]
+      exporters: [debug]

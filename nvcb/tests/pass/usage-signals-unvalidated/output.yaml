@@ -1,0 +1,32 @@
+---
+# Source: test-chart/templates/run.yaml
+connectors:
+  forward/rcv/dynamic: {}
+exporters:
+  debug: {}
+receivers:
+  prometheus/(rcv/dynamic):
+    config:
+      scrape_configs: []
+service:
+  pipelines:
+    custom/(rcv/dynamic):
+      exporters:
+      - forward/rcv/dynamic
+      receivers:
+      - prometheus/(rcv/dynamic)
+    custom/team:
+      exporters:
+      - debug
+      receivers:
+      - forward/rcv/dynamic
+    logs:
+      exporters:
+      - debug
+      receivers:
+      - forward/rcv/dynamic
+    logs/(rcv/dynamic):
+      exporters:
+      - forward/rcv/dynamic
+      receivers:
+      - prometheus/(rcv/dynamic)
