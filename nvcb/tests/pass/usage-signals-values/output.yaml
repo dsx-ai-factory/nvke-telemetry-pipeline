@@ -1,0 +1,44 @@
+---
+# Source: test-chart/templates/run.yaml
+connectors:
+  forward/exp/explicit: {}
+  forward/rcv/dynamic: {}
+exporters:
+  debug/(exp/explicit): {}
+receivers:
+  otlp/(rcv/dynamic):
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+service:
+  pipelines:
+    logs:
+      exporters:
+      - forward/exp/explicit
+      receivers:
+      - forward/rcv/dynamic
+    logs/(exp/explicit):
+      exporters:
+      - debug/(exp/explicit)
+      receivers:
+      - forward/exp/explicit
+    logs/(rcv/dynamic):
+      exporters:
+      - forward/rcv/dynamic
+      receivers:
+      - otlp/(rcv/dynamic)
+    metrics:
+      exporters:
+      - forward/exp/explicit
+      receivers:
+      - forward/rcv/dynamic
+    metrics/(exp/explicit):
+      exporters:
+      - debug/(exp/explicit)
+      receivers:
+      - forward/exp/explicit
+    metrics/(rcv/dynamic):
+      exporters:
+      - forward/rcv/dynamic
+      receivers:
+      - otlp/(rcv/dynamic)
