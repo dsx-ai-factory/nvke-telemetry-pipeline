@@ -138,8 +138,13 @@ Under `daemonset.otelcol.config.service.pipelines`, `metrics` handles Prometheus
 and kubelet scrapes, and `metrics/otlp` handles OTLP metrics. On upgrade, review
 any overrides to the old `metrics` pipeline.
 
-- Remove `otlp` from any `metrics.receivers` override to avoid forwarding OTLP
-  metrics twice. The default scrape list includes `blueprint/kubelet_metrics`.
+- If `metrics.receivers` includes `otlp` alongside scrape receivers, remove
+  `otlp` from that list to avoid forwarding OTLP metrics twice. The default
+  scrape list includes `blueprint/kubelet_metrics`.
+- If your old `metrics.receivers` was `[otlp]`, replace the entire `metrics`
+  override with `metrics: null`. This keeps OTLP metrics on `metrics/otlp` and
+  leaves Prometheus and kubelet scrapes disabled. An empty `receivers` list
+  prevents the Collector from starting.
 - Keep scrape-specific settings under `metrics`. Copy the processors and
   exporters you intend for OTLP metrics to `metrics/otlp`. Helm replaces whole
   lists, so include `k8s_attributes` in the OTLP processor list if you want
