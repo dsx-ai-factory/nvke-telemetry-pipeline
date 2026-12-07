@@ -127,14 +127,26 @@ can identify the container. For OTLP from a multi-container pod, send
 `k8s.container.name` or `container.id` to identify the container. Existing
 resource attributes are preserved by the processor.
 
-Prometheus and kubelet scrapes continue through the `metrics` pipeline. OTLP
-metrics use `metrics/otlp`. If you override `metrics.receivers`, remove `otlp`
-from that list when upgrading to avoid forwarding each OTLP metric twice.
-
 If you applied the former logs-only enrichment example, remove its processor
 and pipeline overrides to inherit these defaults. After upgrading, you can
 remove the old enrichment ClusterRole and ClusterRoleBinding you applied
 manually. Keep any custom service account still referenced by the Collector.
+
+### Upgrading with metrics pipeline overrides
+
+Under `daemonset.otelcol.config.service.pipelines`, `metrics` handles Prometheus
+and kubelet scrapes, and `metrics/otlp` handles OTLP metrics. On upgrade, review
+any overrides to the old `metrics` pipeline.
+
+- Remove `otlp` from any `metrics.receivers` override to avoid forwarding OTLP
+  metrics twice. The default scrape list includes `blueprint/kubelet_metrics`.
+- Keep scrape-specific settings under `metrics`. Copy the processors and
+  exporters you intend for OTLP metrics to `metrics/otlp`. Helm replaces whole
+  lists, so include `k8s_attributes` in the OTLP processor list if you want
+  enrichment. The default OTLP exporter list uses `blueprint/otlp_gateway`.
+- If you previously kept OTLP metrics local, set `metrics/otlp.exporters` to
+  your local exporters. If you want to disable the OTLP metrics pipeline
+  entirely, set `metrics/otlp: null` and omit `otlp` from `metrics.receivers`.
 
 ## Kubernetes API access
 

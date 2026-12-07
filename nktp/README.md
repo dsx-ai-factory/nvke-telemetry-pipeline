@@ -332,6 +332,10 @@ receiver's `otelcol.config`.
   from pods on its node. It uses `k8s.pod.uid` when present and the OTLP
   connection's source IP when the UID is absent. OTLP metrics use `metrics/otlp`
   in `daemonset.otelcol.config.service.pipelines`.
+  On upgrade, remove `otlp` from custom `metrics.receivers` lists and carry over
+  any OTLP-specific processor and exporter overrides to `metrics/otlp`. That
+  pipeline exports to the metrics gateway by default. Set `metrics/otlp` to
+  `null` to disable the pipeline entirely.
 - **Prometheus metrics:** create a `ServiceMonitor` or `PodMonitor`. It can live
   in any namespace and needs no NKTP-specific label. If a NetworkPolicy guards
   the metrics port, admit the release namespace. If a monitor references a
