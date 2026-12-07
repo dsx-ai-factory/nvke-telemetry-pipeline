@@ -1995,6 +1995,8 @@ daemonset:
     mode: daemonset
     managementState: managed
     upgradeStrategy: automatic
+    args:
+      feature-gates: +processor.k8sattributes.ShareProcessorBetweenPipelines
     # Persistent checkpoints require rollingUpdate.maxSurge: 0 (the Kubernetes default).
     # Retain it when overriding daemonSetUpdateStrategy to avoid sharing database files.
     # Match KSM node coverage so targets on tainted nodes have a local Collector.
@@ -2243,6 +2245,30 @@ daemonset:
             - key: k8s.node.name
               value: ${env:NODE_NAME}
               action: upsert
+        k8s_attributes:
+          filter:
+            node_from_env_var: NODE_NAME
+          pod_association:
+            - sources:
+                - from: resource_attribute
+                  name: k8s.pod.uid
+            - sources:
+                - from: connection
+          extract:
+            metadata:
+              - k8s.namespace.name
+              - k8s.pod.name
+              - k8s.pod.uid
+              - k8s.deployment.name
+              - k8s.statefulset.name
+              - k8s.daemonset.name
+              - k8s.job.name
+              - k8s.cronjob.name
+              - k8s.replicaset.name
+              - k8s.container.name
+              - container.id
+              - container.image.name
+              - container.image.tags
       exporters:
         blueprint/otlp_gateway:
           queue_size: 67108864 # 64MiB for each signal, including in-flight payloads.
@@ -2283,19 +2309,23 @@ daemonset:
         pipelines:
           logs:
             receivers: [blueprint/pod_logs, blueprint/host_logs, otlp]
-            processors: [memory_limiter, resource/node]
+            processors: [memory_limiter, resource/node, k8s_attributes]
             exporters: [blueprint/otlp_gateway]
           logs/nktp:
             receivers: [blueprint/nktp_component_logs]
-            processors: [memory_limiter, resource/node, redaction/basic_v1]
+            processors: [memory_limiter, resource/node, k8s_attributes, redaction/basic_v1]
             exporters: [blueprint/otlp_watchdog]
           metrics:
-            receivers: [prometheus, blueprint/kubelet_metrics, otlp]
+            receivers: [prometheus, blueprint/kubelet_metrics]
             processors: [memory_limiter, resource/node]
+            exporters: [blueprint/otlp_gateway]
+          metrics/otlp:
+            receivers: [otlp]
+            processors: [memory_limiter, resource/node, k8s_attributes]
             exporters: [blueprint/otlp_gateway]
           traces:
             receivers: [otlp]
-            processors: [memory_limiter, resource/node]
+            processors: [memory_limiter, resource/node, k8s_attributes]
             exporters: [blueprint/otlp_gateway]
   # Native sidecar for this workload's own telemetry. It buffers through outages,
   # keeps only error and slow traces, and exports over gRPC to nktp-watchdog-collector:4317.

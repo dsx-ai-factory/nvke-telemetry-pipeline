@@ -111,176 +111,57 @@ its sidecar but not its Target Allocator. Use an existing class with
 `daemonset.kubernetes.priorityClassName` (`""` opts out); set
 `priorityClass.preemptionPolicy: Never` to disable preemption.
 
+## Kubernetes metadata
+
+By default, the node Collector's `k8s_attributes` processor enriches pod logs
+and OTLP logs, metrics, and traces with Kubernetes resource attributes. It
+watches pods on its own node using `NODE_NAME` and shares that watch across
+pipelines. It uses `k8s.pod.uid` when present, including the UID extracted from
+the log file path. For OTLP without a UID, it uses the connection's source IP
+when it matches a local pod.
+
+Enrichment adds namespace, pod, and workload names when available. The
+processor derives Deployment and CronJob names from ReplicaSet and Job names.
+It also adds container name, ID, image name, and `container.image.tags` when it
+can identify the container. For OTLP from a multi-container pod, send
+`k8s.container.name` or `container.id` to identify the container. Existing
+resource attributes are preserved by the processor.
+
+Prometheus and kubelet scrapes continue through the `metrics` pipeline. OTLP
+metrics use `metrics/otlp`. If you override `metrics.receivers`, remove `otlp`
+from that list when upgrading to avoid forwarding each OTLP metric twice.
+
+If you applied the former logs-only enrichment example, remove its processor
+and pipeline overrides to inherit these defaults. After upgrading, you can
+remove the old enrichment ClusterRole and ClusterRoleBinding you applied
+manually. Keep any custom service account still referenced by the Collector.
+
 ## Kubernetes API access
 
-The node Collector's service account can `get` `nodes/metrics` for kubelet
-scrapes and the `/metrics` non-resource URL for endpoints that authorize requests
-through Kubernetes, such as controller-runtime secure metrics. The `/metrics`
-grant is cluster-wide, not restricted to targets in the release namespace.
-
-Processors that read the Kubernetes API, such as `k8s_attributes`, need more. The chart has no setting for extra Collector
-permissions. Apply your own ClusterRole and ClusterRoleBinding alongside the
-release, bound either to the service account the Operator creates or to one you
-create yourself.
-
-### Example: workload names on pod logs
-
-Pod log records already carry `k8s.namespace.name`, `k8s.pod.name`,
-`k8s.pod.uid` and `k8s.container.name`, taken from the log file path. This
-overlay adds the owning workload's name with the `k8s_attributes` processor.
-Each Collector watches only the pods on its own node, named by the `NODE_NAME`
-environment variable, which the chart sets on the node Collector. Records are
-matched to pods by `k8s.pod.uid`. Records without it, such as journal entries,
-pass through unchanged.
-
-Helm replaces lists instead of merging them, so the overlay repeats the whole
-logs pipeline `processors` list from `values.yaml`.
-
-```yaml
-daemonset:
-  otelcol:
-    config:
-      processors:
-        k8s_attributes:
-          auth_type: serviceAccount
-          passthrough: false
-          filter:
-            node_from_env_var: NODE_NAME # Watch only pods on this Collector's node.
-          pod_association:
-            - sources:
-                - from: resource_attribute
-                  name: k8s.pod.uid
-          extract:
-            metadata:
-              - k8s.deployment.name
-              - k8s.statefulset.name
-              - k8s.daemonset.name
-              - k8s.job.name
-      service:
-        pipelines:
-          logs:
-            processors: [memory_limiter, resource/node, k8s_attributes]
-```
-
-This configuration needs `get`, `list` and `watch` on pods and namespaces. The
-processor derives `k8s.deployment.name` from the ReplicaSet name, so it needs no
-ReplicaSet access. Extracting `k8s.deployment.uid`, or labels and annotations
-from Deployments or ReplicaSets, does need `get`, `list` and `watch` on `apps`
-ReplicaSets. Other extracted fields can need other resources; see the
+The node Collector's service account can `get`, `list`, and `watch` pods for
+enrichment. The RBAC grant is cluster-wide, and the processor filters its pod
+watch to the local node. The default extraction uses pod metadata only. If you
+configure additional extraction, apply any extra grants it requires. See the
 [`k8s_attributes` processor README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/processor/k8sattributesprocessor/README.md).
-Apply the RBAC before enabling the processor.
 
-### Option 1: bind to the Operator's service account
+The same service account can `get` `nodes/metrics` for kubelet scrapes and the
+`/metrics` non-resource URL for endpoints that authorize requests through
+Kubernetes, such as controller-runtime secure metrics. The `/metrics` grant is
+cluster-wide.
 
-The Operator creates a service account named `<Collector name>-collector` for
-each Collector. For the node Collector, that is `nktp-daemonset-collector`. Save
-this manifest as `k8s-attributes-rbac.yaml`, and set the subject's `namespace`
-to the release namespace:
-
-```yaml
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: nktp-daemonset-k8s-attributes
-rules:
-  - apiGroups: [""]
-    resources: [pods, namespaces]
-    verbs: [get, list, watch]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: nktp-daemonset-k8s-attributes
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: nktp-daemonset-k8s-attributes
-subjects:
-  - kind: ServiceAccount
-    name: nktp-daemonset-collector
-    namespace: nktp # The release namespace.
-```
-
-Apply it from the directory that contains it:
-
-```bash
-kubectl apply -f k8s-attributes-rbac.yaml
-```
-
-This option depends on the Operator's service account naming.
-
-### Option 2: use your own service account
-
-Set `daemonset.kubernetes.serviceAccount`, then create that service account and
-its RBAC yourself. The Operator does not create a service account that you name.
-Create it before installing or upgrading with this setting; Collector Pods
-cannot start until it exists.
-
-```yaml
-daemonset:
-  kubernetes:
-    serviceAccount: nktp-node-collector
-```
-
-Save this manifest as `k8s-attributes-rbac.yaml`, and set both `namespace`
-fields to the release namespace. It uses the same ClusterRole as option 1:
-
-```yaml
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: nktp-node-collector
-  namespace: nktp # The release namespace.
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: nktp-daemonset-k8s-attributes
-rules:
-  - apiGroups: [""]
-    resources: [pods, namespaces]
-    verbs: [get, list, watch]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
-metadata:
-  name: nktp-daemonset-k8s-attributes
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
-  name: nktp-daemonset-k8s-attributes
-subjects:
-  - kind: ServiceAccount
-    name: nktp-node-collector
-    namespace: nktp # The release namespace.
-```
-
-Apply it from the directory that contains it:
-
-```bash
-kubectl apply -f k8s-attributes-rbac.yaml
-```
-
-The chart's own Collector bindings follow `<component>.kubernetes.serviceAccount`,
-so they need no changes. Target Allocators have separate service accounts, set
-with `<component>.kubernetes.targetAllocator.serviceAccount`.
+To use an existing service account, set `daemonset.kubernetes.serviceAccount`.
+Create it in the release namespace before installing or upgrading. The chart's
+Collector bindings follow `<component>.kubernetes.serviceAccount`. Target
+Allocators use their own separate service accounts, configured with
+`<component>.kubernetes.targetAllocator.serviceAccount`.
 
 | Collector | Default service account | Chart bindings that follow `kubernetes.serviceAccount` |
 | --- | --- | --- |
-| `daemonset` | `nktp-daemonset-collector` | `get` on `nodes/metrics` and the `/metrics` non-resource URL |
+| `daemonset` | `nktp-daemonset-collector` | `get` on `nodes/metrics` and the `/metrics` non-resource URL, plus pod `get/list/watch` |
 | `large_target_metrics` | `nktp-large-target-metrics-collector` | `get` on the `/metrics` non-resource URL |
 | `cluster_events` | `nktp-cluster-events-collector` | Events `get/list/watch`, and `get/update` on the election Lease |
 | `watchdog` | `nktp-watchdog-collector` | `get` on the Operator's `/metrics`, rendered only when the bundled Operator is enabled with `clusterRole.create` and `manager.metrics.secure` (the defaults) |
 | `gateway_logs`, `gateway_metrics`, `gateway_traces` | `nktp-gateway-<signal>-collector` | None |
-
-### Removal
-
-`helm uninstall` does not remove RBAC or service accounts created outside the
-chart. Delete them from the directory that contains the manifest:
-
-```bash
-kubectl delete -f k8s-attributes-rbac.yaml
-```
 
 ## Target Allocator
 

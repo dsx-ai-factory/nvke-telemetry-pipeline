@@ -7,7 +7,7 @@ tests:
   - it: grants read-only discovery without Secret or ConfigMap access
     asserts:
       - hasDocuments:
-          count: 6
+          count: 8
       - equal:
           path: rules
           value:
@@ -75,6 +75,36 @@ tests:
           apiVersion: rbac.authorization.k8s.io/v1
         not: true
 
+  - it: grants the collector read-only access to pods for enrichment
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: [pods]
+              verbs: [get, list, watch]
+        documentSelector:
+          path: $[?(@.kind == "ClusterRole")].metadata.name
+          value: nktp-daemonset-k8s-attributes-nktp
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: ClusterRole
+            name: nktp-daemonset-k8s-attributes-nktp
+        documentSelector:
+          path: $[?(@.kind == "ClusterRoleBinding")].metadata.name
+          value: nktp-daemonset-k8s-attributes-nktp
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: nktp-daemonset-collector
+              namespace: nktp
+        documentSelector:
+          path: $[?(@.kind == "ClusterRoleBinding")].metadata.name
+          value: nktp-daemonset-k8s-attributes-nktp
+
   - it: grants the collector read-only access to kubelet metrics
     asserts:
       - equal:
@@ -120,13 +150,22 @@ tests:
         documentSelector:
           path: metadata.name
           value: nktp-daemonset-kubelet-metrics-binding-telemetry
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: existing-collector
+              namespace: telemetry
+        documentSelector:
+          path: $[?(@.kind == "ClusterRoleBinding")].metadata.name
+          value: nktp-daemonset-k8s-attributes-telemetry
 
   - it: grants metrics access independently of receiver configuration without namespace-scoped Collector RBAC
     set:
       daemonset.otelcol.config.receivers: null
     asserts:
       - hasDocuments:
-          count: 6
+          count: 8
       - equal:
           path: rules
           value:
@@ -154,7 +193,7 @@ tests:
       daemonset.kubernetes.targetAllocator.prometheusCR.secretNamespaces: [team-b, "null", team-b]
     asserts:
       - hasDocuments:
-          count: 10
+          count: 12
       - equal:
           path: rules
           value:
@@ -231,7 +270,7 @@ tests:
       daemonset.kubernetes.targetAllocator.prometheusCR.secretNamespaces: [metrics-monitors]
     asserts:
       - hasDocuments:
-          count: 8
+          count: 10
       - equal:
           path: subjects
           value:
@@ -246,7 +285,7 @@ tests:
       daemonset.kubernetes.targetAllocator.prometheusCR.allowNamespaces: [other-monitors]
     asserts:
       - hasDocuments:
-          count: 8
+          count: 10
 
   - it: allows external namespace RBAC management without removing metrics access
     set:
@@ -254,7 +293,7 @@ tests:
       daemonset.kubernetes.targetAllocator.prometheusCR.secretNamespaces: [metrics-monitors]
     asserts:
       - hasDocuments:
-          count: 6
+          count: 8
       - equal:
           path: rules
           value:
@@ -277,14 +316,14 @@ tests:
       daemonset.kubernetes.targetAllocator.prometheusCR.secretNamespaces: []
     asserts:
       - hasDocuments:
-          count: 6
+          count: 8
 
   - it: does not grant Secret or ConfigMap access in the release namespace for a null list
     set:
       daemonset.kubernetes.targetAllocator.prometheusCR.secretNamespaces: null
     asserts:
       - hasDocuments:
-          count: 6
+          count: 8
 
   - it: grants the collector read-only access to authorized metrics endpoints
     asserts:
@@ -370,7 +409,7 @@ tests:
       daemonset.kubernetes.targetAllocator.prometheusCR.secretNamespaces: [metrics-monitors]
     asserts:
       - hasDocuments:
-          count: 6
+          count: 8
       - containsDocument:
           kind: Role
           apiVersion: rbac.authorization.k8s.io/v1
@@ -386,4 +425,4 @@ tests:
       daemonset.kubernetes.targetAllocator.prometheusCR.secretNamespaces: [""]
     asserts:
       - hasDocuments:
-          count: 6
+          count: 8
