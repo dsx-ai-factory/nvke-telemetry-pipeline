@@ -60,25 +60,32 @@ func TestMonitorSecretRotation(t *testing.T) {
 	originalWatches := map[string][]string{}
 	cleanup := func(ctx context.Context, t *testing.T) {
 		t.Helper()
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Minute)
-		defer cancel()
-		if restoreRelease {
-			if !assert.NoError(t, restoreMonitorRotationRelease(helmConfig, originalRevision), "restoring the original Helm values") {
+		cleanupCtx := context.WithoutCancel(ctx)
+		defer func() {
+			if namespace == "" {
 				return
 			}
-			for name, watched := range originalWatches {
-				if !assert.NoError(t, waitForMonitorSecretNamespaces(cleanupCtx, cfg, client, name, watched), "restoring %s Secret watches", name) {
-					return
-				}
-			}
-			restoreRelease = false
-		}
-		if namespace != "" {
-			err := client.CoreV1().Namespaces().Delete(cleanupCtx, namespace, metav1.DeleteOptions{})
+			deleteCtx, cancel := context.WithTimeout(cleanupCtx, time.Minute)
+			defer cancel()
+			err := client.CoreV1().Namespaces().Delete(deleteCtx, namespace, metav1.DeleteOptions{})
 			if apierrors.IsNotFound(err) || assert.NoError(t, err, "deleting monitor credential test namespace") {
 				namespace = ""
 			}
+		}()
+		if !restoreRelease {
+			return
 		}
+		restoreCtx, cancel := context.WithTimeout(cleanupCtx, 8*time.Minute)
+		defer cancel()
+		if !assert.NoError(t, restoreMonitorRotationRelease(helmConfig, originalRevision), "restoring the original Helm values") {
+			return
+		}
+		for name, watched := range originalWatches {
+			if !assert.NoError(t, waitForMonitorSecretNamespaces(restoreCtx, cfg, client, name, watched), "restoring %s Secret watches", name) {
+				return
+			}
+		}
+		restoreRelease = false
 	}
 	defer func() { cleanup(context.Background(), t) }()
 	accounts := map[string]string{}
