@@ -89,31 +89,10 @@ func TestMonitorSecretRotation(t *testing.T) {
 	}
 	defer func() { cleanup(context.Background(), t) }()
 	accounts := map[string]string{}
-	assess := func(kind, monitorKind string) features.Func {
-		return func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
-			monitor := &unstructured.Unstructured{}
-			monitor.SetGroupVersionKind(schema.GroupVersionKind{Group: "monitoring.coreos.com", Version: "v1", Kind: monitorKind})
-			require.NoError(t, c.Client().Resources(namespace).Get(ctx, kind, namespace, monitor))
-			originalMonitor := monitor.DeepCopy()
-			waitForMonitorCredential(ctx, t, client, namespace, kind, "v1")
-			secret, err := client.CoreV1().Secrets(namespace).Get(ctx, kind+"-auth", metav1.GetOptions{})
-			require.NoError(t, err)
-			originalUID := secret.UID
-			secret.Data["token"] = []byte("example-token-v2")
-			updated, err := client.CoreV1().Secrets(namespace).Update(ctx, secret, metav1.UpdateOptions{})
-			require.NoError(t, err)
-			require.Equal(t, originalUID, updated.UID, "rotation must update the existing Secret")
-			for _, collector := range []string{"nktp-daemonset", "nktp-nodeless-metrics"} {
-				waitForAllocatorCredential(ctx, t, c, client, collector, namespace, kind, "example-token-v2")
-			}
-			restartMonitorCollectors(ctx, t, c, client)
-			waitForMonitorCredential(ctx, t, client, namespace, kind, "v2")
-			require.NoError(t, c.Client().Resources(namespace).Get(ctx, kind, namespace, monitor))
-			require.Equal(t, originalMonitor.GetUID(), monitor.GetUID())
-			require.Equal(t, originalMonitor.GetGeneration(), monitor.GetGeneration())
-			require.Equal(t, originalMonitor.Object["spec"], monitor.Object["spec"], "rotation must not edit the monitor")
-			return ctx
-		}
+	monitors := []struct{ name, kind string }{
+		{"servicemonitor", "ServiceMonitor"},
+		{"podmonitor", "PodMonitor"},
+		{"nodeless", "ServiceMonitor"},
 	}
 	f := features.NewWithDescription("MonitorSecretRotation",
 		"ServiceMonitor and PodMonitor scrapes adopt same-name Secret updates with namespace-scoped watches, after Collector rollout restarts, without monitor edits or allocator restarts.").
@@ -176,9 +155,9 @@ func TestMonitorSecretRotation(t *testing.T) {
 				Subjects:   []rbacv1.Subject{{Kind: "ServiceAccount", Name: nodelessAccount, Namespace: c.Namespace()}},
 			}, metav1.CreateOptions{})
 			require.NoError(t, err)
-			for _, kind := range []string{"servicemonitor", "podmonitor", "nodeless"} {
+			for _, monitor := range monitors {
 				_, err = client.CoreV1().Secrets(namespace).Create(ctx, &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{Name: kind + "-auth", Namespace: namespace},
+					ObjectMeta: metav1.ObjectMeta{Name: monitor.name + "-auth", Namespace: namespace},
 					Data:       map[string][]byte{"token": []byte("example-token-v1")},
 				}, metav1.CreateOptions{})
 				require.NoError(t, err)
@@ -233,8 +212,9 @@ func TestMonitorSecretRotation(t *testing.T) {
 			_, err = waitForCollectors(ctx, c)
 			require.NoError(t, err)
 			// Establish the scrape paths before recording the allocator baseline.
-			for _, kind := range []string{"servicemonitor", "podmonitor", "nodeless"} {
-				waitForMonitorCredential(ctx, t, client, namespace, kind, "v1")
+			since := metav1.Now()
+			for _, monitor := range monitors {
+				waitForMonitorCredential(ctx, t, client, namespace, monitor.name, "v1", since)
 			}
 			before = monitorCredentialAllocatorState(ctx, t, c, client)
 			return ctx
@@ -273,10 +253,40 @@ func TestMonitorSecretRotation(t *testing.T) {
 			return ctx
 		}).
 		AssessWithDescription("SameNameSecretRotation", "Both monitor types adopt same-name Secret updates after Collector rollout restarts, without monitor edits or allocator changes.", func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
-			// Keep the monitor checks independent so one failure does not hide the other.
-			for _, monitor := range []struct{ name, kind string }{{"servicemonitor", "ServiceMonitor"}, {"podmonitor", "PodMonitor"}, {"nodeless", "ServiceMonitor"}} {
-				t.Run(monitor.name, func(t *testing.T) {
-					assess(monitor.name, monitor.kind)(ctx, t, c)
+			originalMonitors := make([]*unstructured.Unstructured, 0, len(monitors))
+			resources := c.Client().Resources(namespace)
+			for _, monitor := range monitors {
+				obj := &unstructured.Unstructured{}
+				obj.SetGroupVersionKind(schema.GroupVersionKind{Group: "monitoring.coreos.com", Version: "v1", Kind: monitor.kind})
+				require.NoError(t, resources.Get(ctx, monitor.name, namespace, obj))
+				originalMonitors = append(originalMonitors, obj)
+
+				secrets := client.CoreV1().Secrets(namespace)
+				secret, err := secrets.Get(ctx, monitor.name+"-auth", metav1.GetOptions{})
+				require.NoError(t, err)
+				originalUID := secret.UID
+				secret.Data["token"] = []byte("example-token-v2")
+				updated, err := secrets.Update(ctx, secret, metav1.UpdateOptions{})
+				require.NoError(t, err)
+				require.Equal(t, originalUID, updated.UID, "rotation must update the existing Secret")
+			}
+			for _, collector := range []string{"nktp-daemonset", "nktp-nodeless-metrics"} {
+				for _, monitor := range monitors {
+					waitForAllocatorCredential(ctx, t, c, client, collector, namespace, monitor.name, "example-token-v2")
+				}
+			}
+
+			// Restart both pools once after all allocators have read the new tokens.
+			restartMonitorCollectors(ctx, t, c, client)
+			since := metav1.Now()
+			for _, original := range originalMonitors {
+				t.Run(original.GetName(), func(t *testing.T) {
+					waitForMonitorCredential(ctx, t, client, namespace, original.GetName(), "v2", since)
+					current := original.DeepCopy()
+					require.NoError(t, resources.Get(ctx, original.GetName(), namespace, current))
+					require.Equal(t, original.GetUID(), current.GetUID())
+					require.Equal(t, original.GetGeneration(), current.GetGeneration())
+					require.Equal(t, original.Object["spec"], current.Object["spec"], "rotation must not edit the monitor")
 				})
 			}
 			require.Equal(t, before, monitorCredentialAllocatorState(ctx, t, c, client))
@@ -545,9 +555,8 @@ func restartMonitorCollectors(ctx context.Context, t *testing.T, c *envconf.Conf
 	require.NoError(t, err, "waiting for nodeless Collector rollout restart")
 }
 
-func waitForMonitorCredential(ctx context.Context, t *testing.T, client kubernetes.Interface, namespace, monitor, revision string) {
+func waitForMonitorCredential(ctx context.Context, t *testing.T, client kubernetes.Interface, namespace, monitor, revision string, since metav1.Time) {
 	t.Helper()
-	since := metav1.Now()
 	var last string
 	var lastErr error
 	err := wait.For(func(ctx context.Context) (bool, error) {
