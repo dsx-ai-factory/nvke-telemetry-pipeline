@@ -335,9 +335,11 @@ receiver's `otelcol.config`.
   On upgrade, remove `otlp` from custom `metrics.receivers` lists that also
   include scrape receivers. If the old list was `[otlp]`, replace the entire
   `metrics` override with `metrics: null` to keep scrapes disabled. Carry over
-  OTLP-specific processor and exporter overrides to `metrics/otlp`, which
-  exports to the metrics gateway by default. Set `metrics/otlp: null` to
-  disable the OTLP metrics pipeline.
+  OTLP-specific processor and exporter overrides to `metrics/otlp`. Helm
+  replaces the processor list. To keep Kubernetes enrichment, include
+  `k8s_attributes` in the new list, after `resource/node` if you use it. The
+  pipeline exports to the metrics gateway by default. Set `metrics/otlp: null`
+  to disable the OTLP metrics pipeline.
 - **Prometheus metrics:** create a `ServiceMonitor` or `PodMonitor`. It can live
   in any namespace and needs no NKTP-specific label. If a NetworkPolicy guards
   the metrics port, admit the release namespace. If a monitor references a
