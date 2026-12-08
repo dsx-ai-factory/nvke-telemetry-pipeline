@@ -58,7 +58,7 @@ spec:
       type: RuntimeDefault
   containers:
     - name: server
-      image: python:3.13-alpine
+      image: python:3.13-alpine@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5
       command: [python, -u, /app/server.py]
       ports:
         - name: metrics
