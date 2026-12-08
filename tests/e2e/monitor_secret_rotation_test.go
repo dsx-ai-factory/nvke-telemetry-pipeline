@@ -23,6 +23,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.yaml.in/yaml/v3"
+	"helm.sh/helm/v4/pkg/action"
+	"helm.sh/helm/v4/pkg/chart/loader"
+	"helm.sh/helm/v4/pkg/kube"
+	"helm.sh/helm/v4/pkg/release"
 	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
@@ -32,10 +36,10 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/cli-runtime/pkg/genericclioptions"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/portforward"
 	"sigs.k8s.io/e2e-framework/klient/decoder"
-	"sigs.k8s.io/e2e-framework/klient/k8s"
 	"sigs.k8s.io/e2e-framework/klient/wait"
 	"sigs.k8s.io/e2e-framework/pkg/envconf"
 	"sigs.k8s.io/e2e-framework/pkg/features"
@@ -43,22 +47,31 @@ import (
 
 // TestMonitorSecretRotation checks same-name credential updates followed by
 // Collector rollout restarts for both monitor types. Setup adds a generated
-// namespace to the allocator watches with scoped RBAC. Cleanup restores the
-// watches and deletes the namespace, even on failure.
+// namespace using Helm values and scoped RBAC. Cleanup restores the original
+// release values and deletes the namespace, even on failure.
 func TestMonitorSecretRotation(t *testing.T) {
 	var namespace string
 	var client kubernetes.Interface
 	var cfg *envconf.Config
 	var before map[string]string
-	originalWatches := map[string]any{}
+	var helmConfig *action.Configuration
+	var originalRevision int
+	var restoreRelease bool
+	originalWatches := map[string][]string{}
 	cleanup := func(ctx context.Context, t *testing.T) {
 		t.Helper()
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Minute)
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 8*time.Minute)
 		defer cancel()
-		for name, watched := range originalWatches {
-			if assert.NoError(t, setMonitorSecretNamespaces(cleanupCtx, cfg, client, name, watched), "restoring %s Secret watches", name) {
-				delete(originalWatches, name)
+		if restoreRelease {
+			if !assert.NoError(t, restoreMonitorRotationRelease(helmConfig, originalRevision), "restoring the original Helm values") {
+				return
 			}
+			for name, watched := range originalWatches {
+				if !assert.NoError(t, waitForMonitorSecretNamespaces(cleanupCtx, cfg, client, name, watched), "restoring %s Secret watches", name) {
+					return
+				}
+			}
+			restoreRelease = false
 		}
 		if namespace != "" {
 			err := client.CoreV1().Namespaces().Delete(cleanupCtx, namespace, metav1.DeleteOptions{})
@@ -104,6 +117,7 @@ func TestMonitorSecretRotation(t *testing.T) {
 			client, err = kubernetes.NewForConfig(c.Client().RESTConfig())
 			require.NoError(t, err)
 
+			var nodelessAccount string
 			for _, name := range []string{"nktp-daemonset", "nktp-nodeless-metrics"} {
 				collector := &unstructured.Unstructured{}
 				collector.SetGroupVersionKind(schema.GroupVersionKind{Group: "opentelemetry.io", Version: "v1beta1", Kind: "OpenTelemetryCollector"})
@@ -116,7 +130,11 @@ func TestMonitorSecretRotation(t *testing.T) {
 				if account == "" {
 					account = name + "-targetallocator"
 				}
+				originalWatches[name] = watched
 				accounts[account] = "system:serviceaccount:" + c.Namespace() + ":" + account
+				if name == "nktp-nodeless-metrics" {
+					nodelessAccount = account
+				}
 			}
 			// Check effective permissions before creating fixtures or changing watches.
 			for _, user := range accounts {
@@ -137,19 +155,18 @@ func TestMonitorSecretRotation(t *testing.T) {
 			}, metav1.CreateOptions{})
 			require.NoError(t, err)
 			namespace = created.Name
-			subjects := make([]rbacv1.Subject, 0, len(accounts))
-			for account := range accounts {
-				subjects = append(subjects, rbacv1.Subject{Kind: "ServiceAccount", Name: account, Namespace: c.Namespace()})
-			}
 			_, err = client.RbacV1().Roles(namespace).Create(ctx, &rbacv1.Role{
 				ObjectMeta: metav1.ObjectMeta{Name: "monitor-credentials", Namespace: namespace},
-				Rules:      []rbacv1.PolicyRule{{APIGroups: []string{""}, Resources: []string{"secrets"}, Verbs: []string{"get", "list", "watch"}}},
+				Rules: []rbacv1.PolicyRule{
+					{APIGroups: []string{""}, Resources: []string{"secrets"}, Verbs: []string{"get", "list", "watch"}},
+					{APIGroups: []string{""}, Resources: []string{"configmaps"}, Verbs: []string{"get"}},
+				},
 			}, metav1.CreateOptions{})
 			require.NoError(t, err)
 			_, err = client.RbacV1().RoleBindings(namespace).Create(ctx, &rbacv1.RoleBinding{
 				ObjectMeta: metav1.ObjectMeta{Name: "monitor-credentials", Namespace: namespace},
 				RoleRef:    rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "monitor-credentials"},
-				Subjects:   subjects,
+				Subjects:   []rbacv1.Subject{{Kind: "ServiceAccount", Name: nodelessAccount, Namespace: c.Namespace()}},
 			}, metav1.CreateOptions{})
 			require.NoError(t, err)
 			for _, kind := range []string{"servicemonitor", "podmonitor", "nodeless"} {
@@ -175,25 +192,40 @@ func TestMonitorSecretRotation(t *testing.T) {
 			return ctx
 		}).
 		WithSetup("ConfiguringNamespaceWatches", func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
-			for _, name := range []string{"nktp-daemonset", "nktp-nodeless-metrics"} {
-				collector := &unstructured.Unstructured{}
-				collector.SetGroupVersionKind(schema.GroupVersionKind{Group: "opentelemetry.io", Version: "v1beta1", Kind: "OpenTelemetryCollector"})
-				require.NoError(t, c.Client().Resources(c.Namespace()).Get(ctx, name, c.Namespace(), collector))
-				original, found, err := unstructured.NestedFieldCopy(collector.Object, "spec", "targetAllocator", "prometheusCR", "secretNamespaces")
-				require.NoError(t, err)
-				if found {
-					originalWatches[name] = original
-				} else {
-					originalWatches[name] = nil
-				}
-				// Every watched namespace needs Secret list/watch access. This test
-				// grants it only in its generated namespace and restores the original
-				// watches during cleanup.
-				require.NoError(t, setMonitorSecretNamespaces(ctx, c, client, name, []string{namespace}))
+			getter := &genericclioptions.ConfigFlags{
+				KubeConfig: new(c.KubeconfigFile()), Context: new(c.KubeContext()), Namespace: new(c.Namespace()),
 			}
-			_, err := waitForCollectors(ctx, c)
+			helmConfig = action.NewConfiguration()
+			require.NoError(t, helmConfig.Init(getter, c.Namespace(), "secret"))
+			installed, err := action.NewGet(helmConfig).Run(testenv.ReleaseName)
 			require.NoError(t, err)
-			// Establish both scrape paths before recording the allocator baseline.
+			accessor, err := release.NewAccessor(installed)
+			require.NoError(t, err)
+			originalRevision = accessor.Version()
+			testWatches := map[string][]string{}
+			for name, watched := range originalWatches {
+				testWatches[name] = append(slices.Clone(watched), namespace)
+			}
+			restoreRelease = true
+			require.NoError(t, upgradeMonitorRotationRelease(ctx, helmConfig, c.Namespace(), originalRevision, func(values map[string]any) error {
+				if err := unstructured.SetNestedField(values, true, "daemonset", "rbac", "create"); err != nil {
+					return err
+				}
+				for component, collector := range map[string]string{
+					"daemonset": "nktp-daemonset", "nodeless_metrics": "nktp-nodeless-metrics",
+				} {
+					if err := unstructured.SetNestedStringSlice(values, testWatches[collector], component, "kubernetes", "targetAllocator", "prometheusCR", "secretNamespaces"); err != nil {
+						return err
+					}
+				}
+				return nil
+			}), "applying the namespace-scoped Helm values")
+			for name, watched := range testWatches {
+				require.NoError(t, waitForMonitorSecretNamespaces(ctx, c, client, name, watched))
+			}
+			_, err = waitForCollectors(ctx, c)
+			require.NoError(t, err)
+			// Establish the scrape paths before recording the allocator baseline.
 			for _, kind := range []string{"servicemonitor", "podmonitor", "nodeless"} {
 				waitForMonitorCredential(ctx, t, client, namespace, kind, "v1")
 			}
@@ -250,45 +282,63 @@ func TestMonitorSecretRotation(t *testing.T) {
 	testenv.Test(t, f.Feature())
 }
 
-// setMonitorSecretNamespaces waits for the Operator to roll out the watch change.
-// A nil value removes the field, restoring the Operator's default behavior.
-func setMonitorSecretNamespaces(ctx context.Context, c *envconf.Config, client kubernetes.Interface, name string, watched any) error {
+// upgradeMonitorRotationRelease applies the test overlay to the installed values.
+func upgradeMonitorRotationRelease(ctx context.Context, config *action.Configuration, namespace string, revision int, overlay func(map[string]any) error) error {
+	chart, err := loader.Load(testenv.ChartPath)
+	if err != nil {
+		return fmt.Errorf("loading chart for rotation test: %w", err)
+	}
+	getValues := action.NewGetValues(config)
+	getValues.Version = revision
+	values, err := getValues.Run(testenv.ReleaseName)
+	if err != nil {
+		return fmt.Errorf("reading Helm values for revision %d: %w", revision, err)
+	}
+	if values == nil {
+		values = map[string]any{}
+	}
+	if err := overlay(values); err != nil {
+		return fmt.Errorf("setting Helm values for namespace-scoped watches: %w", err)
+	}
+	upgrade := action.NewUpgrade(config)
+	upgrade.Namespace = namespace
+	upgrade.ResetValues = true
+	upgrade.WaitStrategy = kube.StatusWatcherStrategy
+	upgrade.WaitForJobs = true
+	upgrade.Timeout = 5 * time.Minute
+	_, err = upgrade.RunWithContext(ctx, testenv.ReleaseName, chart, values)
+	return err
+}
 
-	collector := &unstructured.Unstructured{}
-	collector.SetGroupVersionKind(schema.GroupVersionKind{Group: "opentelemetry.io", Version: "v1beta1", Kind: "OpenTelemetryCollector"})
-	if err := c.Client().Resources(c.Namespace()).Get(ctx, name, c.Namespace(), collector); err != nil {
-		return fmt.Errorf("reading Collector Secret namespaces: %w", err)
-	}
-	current, _, err := unstructured.NestedFieldCopy(collector.Object, "spec", "targetAllocator", "prometheusCR", "secretNamespaces")
+// restoreMonitorRotationRelease reinstates the saved release manifest and values.
+func restoreMonitorRotationRelease(config *action.Configuration, originalRevision int) error {
+	installed, err := action.NewGet(config).Run(testenv.ReleaseName)
 	if err != nil {
-		return fmt.Errorf("reading current Secret namespaces: %w", err)
+		return err
 	}
-	currentJSON, err := json.Marshal(current)
+	accessor, err := release.NewAccessor(installed)
 	if err != nil {
-		return fmt.Errorf("encoding current Secret namespaces: %w", err)
+		return err
 	}
-	watchedJSON, err := json.Marshal(watched)
-	if err != nil {
-		return fmt.Errorf("encoding desired Secret namespaces: %w", err)
+	if accessor.Version() == originalRevision {
+		return nil
 	}
-	if string(currentJSON) != string(watchedJSON) {
-		patch, err := json.Marshal(map[string]any{"spec": map[string]any{"targetAllocator": map[string]any{"prometheusCR": map[string]any{"secretNamespaces": watched}}}})
-		if err != nil {
-			return fmt.Errorf("encoding Secret namespace patch: %w", err)
-		}
-		if err := c.Client().Resources(c.Namespace()).Patch(ctx, collector, k8s.Patch{PatchType: types.MergePatchType, Data: patch}); err != nil {
-			return fmt.Errorf("configuring Secret namespaces: %w", err)
-		}
-	}
-	var expected []string
-	if err := json.Unmarshal(watchedJSON, &expected); err != nil {
-		return fmt.Errorf("decoding expected Secret namespaces: %w", err)
-	}
+	rollback := action.NewRollback(config)
+	rollback.Version = originalRevision
+	rollback.WaitStrategy = kube.StatusWatcherStrategy
+	rollback.WaitForJobs = true
+	rollback.Timeout = 5 * time.Minute
+	return rollback.Run(testenv.ReleaseName)
+}
+
+// waitForMonitorSecretNamespaces verifies that the running allocator Pods use
+// the rendered watch configuration. An empty list watches the release namespace.
+func waitForMonitorSecretNamespaces(ctx context.Context, c *envconf.Config, client kubernetes.Interface, name string, expected []string) error {
 	if len(expected) == 0 {
 		expected = []string{c.Namespace()}
 	}
 
-	err = wait.For(func(ctx context.Context) (bool, error) {
+	err := wait.For(func(ctx context.Context) (bool, error) {
 		configMap, err := client.CoreV1().ConfigMaps(c.Namespace()).Get(ctx, name+"-targetallocator", metav1.GetOptions{})
 		if err != nil {
 			return false, err
@@ -353,22 +403,36 @@ func waitForAllocatorCredential(ctx context.Context, t *testing.T, c *envconf.Co
 	require.NoError(t, err)
 	selector, err := metav1.LabelSelectorAsSelector(deployment.Spec.Selector)
 	require.NoError(t, err)
-	var pod corev1.Pod
+	replicas := int32(1)
+	if deployment.Spec.Replicas != nil {
+		replicas = *deployment.Spec.Replicas
+	}
+	require.Positive(t, replicas, "%s must have at least one allocator replica", collector)
+	var readyPods []corev1.Pod
 	err = wait.For(func(ctx context.Context) (bool, error) {
 		pods, err := client.CoreV1().Pods(c.Namespace()).List(ctx, metav1.ListOptions{LabelSelector: selector.String()})
 		if err != nil {
 			return false, err
 		}
-		live := 0
+		readyPods = readyPods[:0]
 		for _, candidate := range pods.Items {
 			if candidate.DeletionTimestamp == nil {
-				live++
-				pod = candidate
+				if !monitorAllocatorPodReady(candidate) {
+					return false, nil
+				}
+				readyPods = append(readyPods, candidate)
 			}
 		}
-		return live == 1 && monitorAllocatorPodReady(pod), nil
+		return len(readyPods) == int(replicas), nil
 	}, wait.WithContext(ctx), wait.WithTimeout(time.Minute), wait.WithInterval(time.Second), wait.WithImmediate())
-	require.NoError(t, err, "waiting for one ready, non-terminating allocator Pod")
+	require.NoError(t, err, "waiting for %d ready allocator Pods for %s", replicas, collector)
+	for _, pod := range readyPods {
+		waitForAllocatorPodCredential(ctx, t, c, client, pod, collector, namespace, monitor, credential)
+	}
+}
+
+func waitForAllocatorPodCredential(ctx context.Context, t *testing.T, c *envconf.Config, client kubernetes.Interface, pod corev1.Pod, collector, namespace, monitor, credential string) {
+	t.Helper()
 	var httpsPort int32
 	for _, container := range pod.Spec.Containers {
 		for _, port := range container.Ports {
@@ -445,7 +509,7 @@ func waitForAllocatorCredential(ctx context.Context, t *testing.T, c *envconf.Co
 		}
 		return false, nil
 	}, wait.WithContext(ctx), wait.WithTimeout(2*time.Minute), wait.WithInterval(time.Second), wait.WithImmediate())
-	require.NoError(t, err, "waiting for %s to refresh the %s credential; last request error: %v", collector, monitor, lastErr)
+	require.NoError(t, err, "waiting for allocator Pod %s to refresh the %s credential; last request error: %v", pod.Name, monitor, lastErr)
 }
 
 // restartMonitorCollectors uses the same Pod template annotation as kubectl
