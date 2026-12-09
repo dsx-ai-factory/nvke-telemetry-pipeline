@@ -1,0 +1,21 @@
+# A blueprint must not forward a signal it does not declare as supported.
+blueprints:
+  receivers:
+    source:
+      supportedSignals: [metrics]
+      template: |
+        receivers:
+          otlp: {}
+        pipelines:
+          logs:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+receivers:
+  blueprint/source: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [blueprint/source]
+      exporters: [debug]

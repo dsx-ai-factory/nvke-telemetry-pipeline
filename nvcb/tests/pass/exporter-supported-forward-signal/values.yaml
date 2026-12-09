@@ -1,0 +1,21 @@
+# An exporter blueprint can receive a signal it declares as supported.
+blueprints:
+  exporters:
+    destination:
+      supportedSignals: [metrics]
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          metrics:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+receivers:
+  otlp: {}
+exporters:
+  blueprint/destination: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [blueprint/destination]
