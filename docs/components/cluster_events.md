@@ -40,7 +40,7 @@ Use `cluster_events.otelcol.config` for Collector configuration and
 `cluster_events.kubernetes` for Kubernetes workload configuration. Retain
 `GOMEMLIMIT`, `GOGC` and `POD_NAMESPACE` when replacing its environment list.
 Set `receivers.k8s_events.namespaces` within the Collector configuration to limit
-the watched namespaces. Events during a leadership handoff can be missed.
+the watched namespaces.
 Collector Pods inherit `priorityClass.name`; override
 `cluster_events.kubernetes.priorityClassName` to use another class or `""` to opt out.
 
@@ -53,5 +53,21 @@ To grant this Collector more Kubernetes API access, see
 [Kubernetes API access](node_collector.md#kubernetes-api-access).
 The examples there are for the node Collector; bind the rules to this Collector's
 service account from the table in that section instead.
+
+The active reader does not release the Lease when it stops, so the standby
+takes over only after the Lease expires. Events created before the new reader
+starts watching are not exported. With the default `lease_duration` of 15s and
+`retry_period` of 2s, each handoff, including one during a rollout, leaves a
+gap of up to about 17 seconds. The Kubernetes API server keeps those Events,
+one hour by default, so they can still be read with `kubectl get events`.
+
+Do not configure `storage` on the `k8s_events` receiver to close this gap.
+Every replica opens the storage at startup, so a `file_storage` directory shared
+between the replicas stops the standby from starting. With a volume for each
+replica, a new leader has only its own checkpoint from the last time it led, if
+any, so it either starts from current Events or re-exports Events already sent.
+The receiver also drops Events older than its own start time, including those
+replayed from a checkpoint, so a single replica with storage still loses Events
+created while it restarts.
 
 Size for the active reader rather than averaging active and standby replicas.
