@@ -73,12 +73,17 @@ blueprints:
             exporters: [{{ .forward }}]
 ```
 
-5. Add additional metadata to your blueprint to make it more easily digestible by consumers.
+5. Set `supportedSignals` to the signals your blueprint sends or receives through `.forward`. For receiver blueprints, these are the signals it produces; for exporter blueprints, the signals it accepts. The field is optional and defaults to `[metrics, logs, traces]`.
+
+*The HTTP health blueprint produces only metrics, so it declares `supportedSignals: [metrics]`.*
+
+6. Add additional metadata to your blueprint to make it more easily digestible by consumers.
 
 ```yaml
 blueprints:
   receivers:
     http_health:
+      supportedSignals: [metrics]
       version: 0.1.0
       description: |
         Checks an HTTP endpoint and labels its metrics with service.name.
