@@ -865,7 +865,7 @@
         "targets": [
           {
             "refId": "A",
-            "expr": "topk(1000, (DCGM_FI_DEV_GPU_TEMP{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, pod, namespace, container) (DCGM_FI_DEV_GPU_TEMP{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"})))",
+            "expr": "topk(1000, (DCGM_FI_DEV_GPU_TEMP{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, GPU_CI_ID, pod, namespace, container) (DCGM_FI_DEV_GPU_TEMP{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"})))",
             "legendFormat": "{{k8s_cluster_name}}",
             "instant": true,
             "range": false,
@@ -919,7 +919,7 @@
         "targets": [
           {
             "refId": "A",
-            "expr": "count by (k8s_cluster_name,err_code) ((DCGM_FI_DEV_XID_ERRORS{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, pod, namespace, container) (DCGM_FI_DEV_XID_ERRORS{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"})) > 0)",
+            "expr": "count by (k8s_cluster_name,err_code) ((DCGM_FI_DEV_XID_ERRORS{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, GPU_CI_ID, pod, namespace, container) (DCGM_FI_DEV_XID_ERRORS{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"})) > 0)",
             "legendFormat": "{{k8s_cluster_name}}",
             "instant": false,
             "range": true
@@ -959,7 +959,7 @@
         "targets": [
           {
             "refId": "A",
-            "expr": "count by (k8s_cluster_name,Hostname,err_msg,err_code) ((DCGM_FI_DEV_XID_ERRORS{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, pod, namespace, container) (DCGM_FI_DEV_XID_ERRORS{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"})) > 0 and ignoring(instance) ((DCGM_FI_DEV_XID_ERRORS{GPU_I_ID=\"\"} or max without (GPU_I_ID, GPU_I_PROFILE, pod, namespace, container) (DCGM_FI_DEV_XID_ERRORS{GPU_I_ID!=\"\"})) != 43 != 109 != 31))",
+            "expr": "count by (k8s_cluster_name,Hostname,err_msg,err_code) ((DCGM_FI_DEV_XID_ERRORS{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, GPU_CI_ID, pod, namespace, container) (DCGM_FI_DEV_XID_ERRORS{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"})) > 0 and ignoring(instance) ((DCGM_FI_DEV_XID_ERRORS{GPU_I_ID=\"\"} or max without (GPU_I_ID, GPU_I_PROFILE, GPU_CI_ID, pod, namespace, container) (DCGM_FI_DEV_XID_ERRORS{GPU_I_ID!=\"\"})) != 43 != 109 != 31))",
             "legendFormat": "{{k8s_cluster_name}}",
             "instant": true,
             "range": false,
@@ -1004,7 +1004,7 @@
         "targets": [
           {
             "refId": "A",
-            "expr": "topk(10, (increase(DCGM_FI_DEV_THERMAL_VIOLATION{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"}[$__range]) or max without (GPU_I_ID, GPU_I_PROFILE, pod, namespace, container) (increase(DCGM_FI_DEV_THERMAL_VIOLATION{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"}[$__range]))) / 3.6e9) > 0",
+            "expr": "topk(10, (increase(DCGM_FI_DEV_THERMAL_VIOLATION{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"}[$__range]) or max without (GPU_I_ID, GPU_I_PROFILE, GPU_CI_ID, pod, namespace, container) (increase(DCGM_FI_DEV_THERMAL_VIOLATION{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"}[$__range]))) / 3.6e9) > 0",
             "legendFormat": "{{k8s_cluster_name}}",
             "instant": true,
             "range": false,
@@ -1050,7 +1050,7 @@
         "targets": [
           {
             "refId": "A",
-            "expr": "(DCGM_FI_DEV_CLOCK_THROTTLE_REASONS{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, pod, namespace, container) (DCGM_FI_DEV_CLOCK_THROTTLE_REASONS{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"})) != 0 != 1",
+            "expr": "(DCGM_FI_DEV_CLOCK_THROTTLE_REASONS{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, GPU_CI_ID, pod, namespace, container) (DCGM_FI_DEV_CLOCK_THROTTLE_REASONS{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"})) != 0 != 1",
             "legendFormat": "{{k8s_cluster_name}}",
             "instant": true,
             "range": false,
@@ -1148,7 +1148,7 @@
         "targets": [
           {
             "refId": "A",
-            "expr": "(DCGM_FI_DEV_POWER_USAGE{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, pod, namespace, container) (DCGM_FI_DEV_POWER_USAGE{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"}))",
+            "expr": "(DCGM_FI_DEV_POWER_USAGE{GPU_I_ID=\"\",k8s_cluster_name=~\"$cluster\"} or max without (GPU_I_ID, GPU_I_PROFILE, GPU_CI_ID, pod, namespace, container) (DCGM_FI_DEV_POWER_USAGE{GPU_I_ID!=\"\",k8s_cluster_name=~\"$cluster\"}))",
             "legendFormat": "{{k8s_cluster_name}} / {{Hostname}} / GPU {{gpu}}",
             "instant": false,
             "range": true
