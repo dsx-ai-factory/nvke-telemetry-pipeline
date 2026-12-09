@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All 
 SPDX-License-Identifier: Apache-2.0
 */}}
 
-{{/* Validate blueprint fragment structure; signal compatibility is left to the Collector. */}}
+{{/* Validate fragment structure and signals using .forward; component compatibility is left to the Collector. */}}
 {{- define "nvcb.lib.validateBlueprint" -}}
     {{- $blueprint := . -}}
     {{- $bodyKeys := list "receivers" "processors" "exporters" "connectors" "extensions" "pipelines" -}}
@@ -39,6 +39,10 @@ SPDX-License-Identifier: Apache-2.0
                 {{- if eq $reference $blueprint.forward -}}
                     {{- if ne $pipelineKind $forwardKind -}}
                         {{- fail (printf "nvcb: blueprint %q pipeline %q must use .forward in %s" $blueprint.id $pipelineID $forwardKind) -}}
+                    {{- end -}}
+                    {{- $signal := first (splitList "/" $pipelineID) -}}
+                    {{- if not (has $signal $blueprint.supportedSignals) -}}
+                        {{- fail (printf "nvcb: blueprint %q pipeline %q uses .forward for unsupported signal %q" $blueprint.id $pipelineID $signal) -}}
                     {{- end -}}
                 {{- end -}}
             {{- end -}}
