@@ -3,7 +3,7 @@
 Use this guide to add existing receiver or exporter blueprints to your Collector config. You supply parameters and reference the blueprint in your pipelines.
 
 1. Read the blueprint's description to learn which parameters it requires.
-2. Read the blueprint's `supportedSignals` to learn which signals it supports. Any subset of those signals will work. `supportedSignals` defaults to `[metrics, logs, traces]` when omitted.
+2. Read the blueprint's `supportedSignals` to learn which pipelines signals you can reference the blueprint under. Any subset of those signals will work. `supportedSignals` defaults to `[metrics, logs, traces]` when omitted.
 3. Declare the blueprint under the correct kind map in your collector config, supplying desired parameters and optionally adding a suffix to the declaration:
 
 ```yaml
