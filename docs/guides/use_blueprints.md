@@ -44,8 +44,7 @@ blueprints:
 ```
 
 `supportedSignals` defaults to `[metrics, logs, traces]` when omitted. A blueprint
-can use any subset of its supported signals. An explicit empty list allows no
-signals through `.forward`.
+can use any subset of its supported signals.
 
 Pass blueprint files to NKTP as values files. How you do that depends on how you
 deploy NKTP:
