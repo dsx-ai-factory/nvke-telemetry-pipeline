@@ -3567,7 +3567,7 @@ kube-state-metrics:
   image:
     registry: registry.k8s.io
     repository: kube-state-metrics/kube-state-metrics
-    tag: v2.20.0
+    tag: v2.21.0
   namespaces: [] # All namespaces. Each workload can override this list.
   # Kubernetes labels exposed by KSM, using entries such as pods=[app.kubernetes.io/name].
   metricLabelsAllowlist: []
