@@ -161,6 +161,15 @@ jobs:
           go install sigs.k8s.io/kind@v0.33.0
           go install github.com/go-task/task/v3/cmd/task@v3.45.4
 
+      - name: Ensure enough inotify instances for the Kind cluster
+        shell: bash
+        run: |
+          # Kind shares the runner's kernel. journalctl loses follow mode if it cannot open an inotify instance.
+          current_instances=$(sysctl -n fs.inotify.max_user_instances)
+          if (( current_instances < 1024 )); then
+            sudo -n sysctl -w fs.inotify.max_user_instances=1024
+          fi
+
       - name: Create the test cluster
         run: task e2e:up NODE_IMAGE=${{ matrix.node-image }}
 
