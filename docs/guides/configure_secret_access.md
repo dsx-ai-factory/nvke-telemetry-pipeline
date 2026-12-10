@@ -230,9 +230,10 @@ mark the Secret immutable if you intend to rotate it in place.
    the old credential.
 
 The bundled Collector can retain the old credential after a Secret-only update,
-even after the allocator has refreshed its scrape configuration. A Collector
-rollout restart loads the new credential and briefly interrupts scraping on each
-restarting Collector. See [OpenTelemetry Collector issue #53574](https://github.com/open-telemetry/opentelemetry-collector-contrib/issues/53574).
+even after the allocator has refreshed its scrape configuration. Use the rollout
+restart below until NKTP ships a Collector with the fix. Each restarting
+Collector briefly interrupts scraping. The bug is tracked in
+[OpenTelemetry Collector issue #53574](https://github.com/open-telemetry/opentelemetry-collector-contrib/issues/53574).
 
 For ordinary monitors, restart the node and nodeless Collector pools. Edit the
 release namespace if needed:
