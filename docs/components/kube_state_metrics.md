@@ -5,7 +5,7 @@ Configure central workloads under `kube-state-metrics.deployments`. Each central
 selects the Kubernetes resource types to collect and grants matching RBAC.
 Set `track_unscheduled_pods: true` to collect Pods without a node assignment.
 This is supported only for central workloads and requires `resource_types` to be exactly `[pods]`.
-Resource names come from the [upstream resource list](https://github.com/kubernetes/kube-state-metrics/blob/v2.20.0/docs/README.md#exposed-metrics).
+Resource names come from the [upstream resource list](https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/README.md#exposed-metrics).
 
 `mutatingadmissionpolicies` and `mutatingadmissionpolicybindings` are disabled by
 default because KSM uses their `admissionregistration.k8s.io/v1` APIs, which older
@@ -34,7 +34,7 @@ across the cluster.
 ## Custom resources
 
 A central workload can also report custom resources with KSM's
-[custom-resource-state metrics](https://github.com/kubernetes/kube-state-metrics/blob/v2.20.0/docs/metrics/extend/customresourcestate-metrics.md).
+[custom-resource-state metrics](https://github.com/kubernetes/kube-state-metrics/blob/v2.21.0/docs/metrics/extend/customresourcestate-metrics.md).
 Set `customResourceState` on the workload:
 
 - `config` is the custom-resource-state configuration. The chart stores it in the
