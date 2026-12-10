@@ -3703,7 +3703,7 @@ opentelemetry-kube-stack:
   cleanupJob:
     image:
       repository: registry.k8s.io/kubectl
-      tag: v1.35.11
+      tag: v1.35.12
   opentelemetry-operator:
     fullnameOverride: nktp-operator
     manager:
