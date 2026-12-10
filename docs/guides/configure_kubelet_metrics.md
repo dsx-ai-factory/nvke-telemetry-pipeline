@@ -51,6 +51,14 @@ To scrape less often, set the blueprint's `scrape_interval`, which defaults to
 `30s`, and its `scrape_timeout`, which defaults to `10s` and must not exceed the
 interval.
 
+## Native histograms
+
+From Kubernetes 1.37, the kubelet exposes its histograms in both classic and
+native formats, because the `NativeHistograms` feature gate is beta and on by
+default. The blueprint's scrape jobs do not set `scrape_native_histograms`, so
+the collector receives only the classic buckets, as with earlier versions.
+Dashboards and alerts that read the classic buckets keep working.
+
 ## Verify kubelet certificates
 
 The certificate authorities that sign kubelet serving certificates, and the
