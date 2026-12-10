@@ -7,6 +7,7 @@ package integration
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -15,9 +16,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	kyaml "k8s.io/apimachinery/pkg/util/yaml"
@@ -53,11 +57,11 @@ func TestCollectorConfigValidation(t *testing.T) {
 	for _, name := range names {
 		args := append([]string{"template", "nktp", "../../nktp", "--namespace", "nktp"}, valueSets[name]...)
 		for _, collector := range renderedCollectors(t, command(t, "helm", args...)) {
-			if !seen[collector.Spec.Image] {
-				requireCollectorImage(t.Context(), t, collector.Spec.Image)
-				seen[collector.Spec.Image] = true
-			}
 			for _, run := range validationRuns(t, collector) {
+				if !seen[run.image] {
+					requireCollectorImage(t.Context(), t, run.image)
+					seen[run.image] = true
+				}
 				digest := run.digest(t)
 				if seen[digest] {
 					continue
@@ -92,6 +96,7 @@ type collectorResource struct {
 
 type container struct {
 	Name         string
+	Image        string
 	Args         []string
 	Env          []envVar
 	VolumeMounts []volumeMount
@@ -184,7 +189,7 @@ func validationRuns(t *testing.T, collector collectorResource) []validationRun {
 			require.NoError(t, yaml.Unmarshal([]byte(inline), &sidecar), "%s %s config", collector.Metadata.Name, init.Name)
 			runs = append(runs, validationRun{
 				name:   collector.Metadata.Name + "/" + init.Name,
-				image:  spec.Image,
+				image:  init.Image,
 				config: sidecar,
 				env:    podEnv(init.Env, podName),
 				mounts: mounts(init.VolumeMounts, fileVolumes),
@@ -277,6 +282,9 @@ func (r validationRun) validate(t *testing.T, serviceAccount string) {
 	dir := t.TempDir()
 	data, err := yaml.Marshal(r.config)
 	require.NoError(t, err)
+	// otelcol validate accepts a reference to an unset variable and resolves it
+	// to an empty value, so references are checked against the environment here.
+	require.Empty(t, unsetVariables(data, r.env), "%s references variables its container does not set", r.name)
 	configPath := filepath.Join(dir, "config.yaml")
 	require.NoError(t, os.WriteFile(configPath, data, 0o644))
 
@@ -302,6 +310,31 @@ func (r validationRun) validate(t *testing.T, serviceAccount string) {
 		args = append(args, "-e", e)
 	}
 	args = append(args, r.image, "validate", "--config=/etc/otelcol/config.yaml")
-	output, err := exec.CommandContext(t.Context(), "docker", args...).CombinedOutput()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	output, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput()
 	require.NoError(t, err, "otelcol validate failed for %s:\n%s", r.name, output)
+}
+
+// variableReference matches ${NAME}, ${env:NAME}, and either with a :- default,
+// with any run of $ before it, since $$ escapes a reference.
+var variableReference = regexp.MustCompile(`(\$+)\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}`)
+
+// unsetVariables returns the variables the configuration references without a
+// default that are not set in env.
+func unsetVariables(config []byte, env []string) []string {
+	set := make(map[string]bool, len(env))
+	for _, e := range env {
+		name, _, _ := strings.Cut(e, "=")
+		set[name] = true
+	}
+	var unset []string
+	for _, m := range variableReference.FindAllSubmatch(config, -1) {
+		name := string(m[2])
+		if len(m[1])%2 == 0 || m[3] != nil || set[name] || slices.Contains(unset, name) {
+			continue
+		}
+		unset = append(unset, name)
+	}
+	return unset
 }
