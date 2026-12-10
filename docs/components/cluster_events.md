@@ -57,9 +57,11 @@ service account from the table in that section instead.
 The active reader does not release the Lease when it stops, so the standby
 takes over only after the Lease expires. Events created before the new reader
 starts watching are not exported. With the default `lease_duration` of 15s and
-`retry_period` of 2s, each handoff, including one during a rollout, leaves a
-gap of up to about 17 seconds. The Kubernetes API server keeps those Events,
-one hour by default, so they can still be read with `kubectl get events`.
+`retry_period` of 2s, which the standby stretches by a random jitter of up to
+2.4s, each handoff, including one during a rollout, leaves a gap of roughly 20
+seconds. The gap is longer if the API server is slow or the standby is not
+ready. The Kubernetes API server keeps those Events, one hour by default, so
+they can still be read with `kubectl get events -A`.
 
 Do not configure `storage` on the `k8s_events` receiver to close this gap.
 Every replica opens the storage at startup, so a `file_storage` directory shared
