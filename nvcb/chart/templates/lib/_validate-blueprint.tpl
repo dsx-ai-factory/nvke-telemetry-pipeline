@@ -41,7 +41,7 @@ SPDX-License-Identifier: Apache-2.0
                         {{- fail (printf "nvcb: blueprint %q pipeline %q must use .forward in %s" $blueprint.id $pipelineID $forwardKind) -}}
                     {{- end -}}
                     {{- $signal := first (splitList "/" $pipelineID) -}}
-                    {{- if not (has $signal $blueprint.supportedSignals) -}}
+                    {{- if not (has $signal $blueprint.signalsSupported) -}}
                         {{- fail (printf "nvcb: blueprint %q pipeline %q uses .forward for unsupported signal %q" $blueprint.id $pipelineID $signal) -}}
                     {{- end -}}
                 {{- end -}}

@@ -2,7 +2,7 @@
 blueprints:
   receivers:
     source:
-      supportedSignals: [metrics]
+      signalsSupported: [metrics]
       template: |
         receivers:
           otlp: {}

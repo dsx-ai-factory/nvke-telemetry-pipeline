@@ -2,7 +2,7 @@
 blueprints:
   exporters:
     destination:
-      supportedSignals: [metrics]
+      signalsSupported: [metrics]
       template: |
         exporters:
           debug: {}
