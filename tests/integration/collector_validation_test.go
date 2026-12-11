@@ -8,6 +8,7 @@ package integration
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -36,6 +37,26 @@ import (
 // account token, and the Operator's target allocator rewrite. Configurations
 // identical to one already validated are not run again.
 func TestCollectorConfigValidation(t *testing.T) {
+	runs := chartValidationRuns(t)
+
+	serviceAccount := t.TempDir()
+	for file, content := range map[string]string{"token": "validation", "ca.crt": "", "namespace": "nktp"} {
+		require.NoError(t, os.WriteFile(filepath.Join(serviceAccount, file), []byte(content), 0o644))
+	}
+
+	for _, run := range runs {
+		t.Run(run.name, func(t *testing.T) {
+			t.Parallel()
+			run.validate(t, serviceAccount)
+		})
+	}
+}
+
+// chartValidationRuns renders the chart with the default values and each
+// example, and returns one run for each distinct configuration, named after
+// the value set that first rendered it.
+func chartValidationRuns(t *testing.T) []validationRun {
+	t.Helper()
 	examples, err := filepath.Glob("../../docs/examples/*.yaml")
 	require.NoError(t, err)
 	valueSets := map[string][]string{"default": nil}
@@ -48,11 +69,7 @@ func TestCollectorConfigValidation(t *testing.T) {
 	}
 	sort.Strings(names)
 
-	serviceAccount := t.TempDir()
-	for file, content := range map[string]string{"token": "validation", "ca.crt": "", "namespace": "nktp"} {
-		require.NoError(t, os.WriteFile(filepath.Join(serviceAccount, file), []byte(content), 0o644))
-	}
-
+	var runs []validationRun
 	seen := map[string]bool{}
 	for _, name := range names {
 		args := append([]string{"template", "nktp", "../../nktp", "--namespace", "nktp"}, valueSets[name]...)
@@ -67,13 +84,12 @@ func TestCollectorConfigValidation(t *testing.T) {
 					continue
 				}
 				seen[digest] = true
-				t.Run(name+"/"+run.name, func(t *testing.T) {
-					t.Parallel()
-					run.validate(t, serviceAccount)
-				})
+				run.name = name + "/" + run.name
+				runs = append(runs, run)
 			}
 		}
 	}
+	return runs
 }
 
 // collectorResource holds the OpenTelemetryCollector fields that determine
@@ -284,11 +300,19 @@ func (r validationRun) validate(t *testing.T, serviceAccount string) {
 	require.NoError(t, err)
 	// otelcol validate accepts a reference to an unset variable and resolves it
 	// to an empty value, so references are checked against the environment here.
-	require.Empty(t, unsetVariables(data, r.env), "%s references variables its container does not set", r.name)
+	require.Empty(t, unsetVariables(r.config, r.env), "%s references variables its container does not set", r.name)
 	configPath := filepath.Join(dir, "config.yaml")
 	require.NoError(t, os.WriteFile(configPath, data, 0o644))
 
-	args := []string{"run", "--rm", "--pull=never",
+	// Cancelling docker run stops only the client, so a container left running
+	// after a timeout is removed by name.
+	container := "nktp-validate-" + strings.ToLower(rand.Text())
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_ = exec.CommandContext(ctx, "docker", "rm", "-f", container).Run()
+	})
+	args := []string{"run", "--rm", "--pull=never", "--name", container,
 		"-v", configPath + ":/etc/otelcol/config.yaml:ro",
 		"-v", serviceAccount + ":/var/run/secrets/kubernetes.io/serviceaccount:ro",
 	}
@@ -320,21 +344,38 @@ func (r validationRun) validate(t *testing.T, serviceAccount string) {
 // with any run of $ before it, since $$ escapes a reference.
 var variableReference = regexp.MustCompile(`(\$+)\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(:-[^}]*)?\}`)
 
-// unsetVariables returns the variables the configuration references without a
-// default that are not set in env.
-func unsetVariables(config []byte, env []string) []string {
+// unsetVariables returns the variables the configuration's values reference
+// without a default that are not set in env. Mapping keys are not expanded, so
+// they are not checked.
+func unsetVariables(config object, env []string) []string {
 	set := make(map[string]bool, len(env))
 	for _, e := range env {
 		name, _, _ := strings.Cut(e, "=")
 		set[name] = true
 	}
 	var unset []string
-	for _, m := range variableReference.FindAllSubmatch(config, -1) {
-		name := string(m[2])
-		if len(m[1])%2 == 0 || m[3] != nil || set[name] || slices.Contains(unset, name) {
-			continue
+	var visit func(value any)
+	visit = func(value any) {
+		switch v := value.(type) {
+		case object:
+			for _, child := range v {
+				visit(child)
+			}
+		case []any:
+			for _, child := range v {
+				visit(child)
+			}
+		case string:
+			for _, m := range variableReference.FindAllStringSubmatch(v, -1) {
+				name := m[2]
+				if len(m[1])%2 == 0 || m[3] != "" || set[name] || slices.Contains(unset, name) {
+					continue
+				}
+				unset = append(unset, name)
+			}
 		}
-		unset = append(unset, name)
 	}
+	visit(config)
+	slices.Sort(unset)
 	return unset
 }
