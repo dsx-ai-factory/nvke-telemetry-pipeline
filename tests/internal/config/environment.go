@@ -15,6 +15,9 @@ import (
 	"helm.sh/helm/v4/pkg/action"
 	"helm.sh/helm/v4/pkg/chart/common"
 	"helm.sh/helm/v4/pkg/chart/loader"
+	"helm.sh/helm/v4/pkg/cli"
+	"helm.sh/helm/v4/pkg/cli/values"
+	"helm.sh/helm/v4/pkg/getter"
 	"helm.sh/helm/v4/pkg/kube"
 	"helm.sh/helm/v4/pkg/storage/driver"
 	coordinationv1 "k8s.io/api/coordination/v1"
@@ -106,6 +109,34 @@ func (e *Environment) InstallRelease(ctx context.Context) error {
 	slog.Info("installing chart on target cluster", "release", e.ReleaseName, "namespace", e.ReleaseNamespace)
 	if _, err = install.RunWithContext(ctx, chart, values); err != nil {
 		return fmt.Errorf("failed to helm install: %w", err)
+	}
+	return nil
+}
+
+// UpgradeRelease upgrades the release to the suite's values file with any
+// overlays merged over it in order, as repeated --values flags are, and waits
+// for the release's resources to be ready. Call it with no overlays to restore
+// the suite's values. The caller waits for Collector workloads, which the
+// Operator updates after the upgrade returns.
+func (e *Environment) UpgradeRelease(ctx context.Context, overlays ...string) error {
+	chart, err := loader.Load(e.ChartPath)
+	if err != nil {
+		return fmt.Errorf("failed to load chart at target path %s: %w", e.ChartPath, err)
+	}
+	files := append([]string{e.ValuesPath}, overlays...)
+	merged, err := (&values.Options{ValueFiles: files}).MergeValues(getter.All(cli.New()))
+	if err != nil {
+		return fmt.Errorf("failed to merge values files %v: %w", files, err)
+	}
+	upgrade := action.NewUpgrade(e.helmcfg)
+	upgrade.Namespace = e.ReleaseNamespace
+	upgrade.ResetValues = true
+	upgrade.WaitStrategy = kube.StatusWatcherStrategy
+	upgrade.WaitForJobs = true
+	upgrade.Timeout = 10 * time.Minute
+	slog.Info("upgrading chart on target cluster", "release", e.ReleaseName, "namespace", e.ReleaseNamespace, "values", files)
+	if _, err := upgrade.RunWithContext(ctx, e.ReleaseName, chart, merged); err != nil {
+		return fmt.Errorf("failed to helm upgrade: %w", err)
 	}
 	return nil
 }

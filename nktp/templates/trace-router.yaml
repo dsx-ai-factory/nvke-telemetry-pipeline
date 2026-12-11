@@ -1,0 +1,27 @@
+{{- if .Values.trace_router.enabled }}
+{{- $workload := deepCopy .Values.trace_router -}}
+{{- $spec := omit $workload.kubernetes "config" -}}
+{{- /* The autoscaler owns the replica count once it has changed it. Rendering replicas as well makes a later upgrade fail, or reset the count in one step. */ -}}
+{{- if $spec.autoscaler -}}
+  {{- $spec = omit $spec "replicas" -}}
+{{- end -}}
+{{- $sidecar := $workload.sidecar | default dict -}}
+
+{{- include "nktp.builder.withPriorityClass" (dict "target" $spec "root" $) -}}
+{{- include "nktp.builder.withImagePullSecrets" (dict "target" $spec "root" $) -}}
+{{- $image := include "nktp.image" (dict "imageRegistry" .Values.global.imageRegistry "image" ($workload.otelcol.image | default .Values.otelcol_image)) -}}
+{{- $_ := set $spec "image" $image -}}
+{{- include "nktp.builder.withSidecar" (dict "target" $spec "sidecar" $sidecar "root" $ "name" "trace_router") }}
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: nktp-trace-router
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- /* The upstream pre-delete Job selects this label to delete the Collector before the Operator. */}}
+    helm.sh/chart: {{ include "opentelemetry-kube-stack.chart" (index .Subcharts "opentelemetry-kube-stack") }}
+spec:
+  {{- toYaml $spec | nindent 2 }}
+  config:
+    {{- include "nktp.collectorConfig" (dict "config" .Values.trace_router.otelcol.config "blueprints" .Values.blueprints) | nindent 4 }}
+{{- end }}

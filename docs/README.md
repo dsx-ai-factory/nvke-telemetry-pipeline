@@ -28,6 +28,7 @@ each part in depth.
 - [Enable auto-instrumentation](guides/enable_auto_instrumentation.md)
 - [Enable eBPF instrumentation](guides/enable_ebpf_instrumentation.md)
 - [Use blueprints](guides/use_blueprints.md)
+- [Configure trace processing](guides/configure_trace_processing.md)
 - [Dashboards](../nktp/dashboards/README.md)
 
 ### Components
@@ -36,6 +37,7 @@ Each page covers one top-level key in `nktp/values.yaml`.
 
 - [Node collector](components/node_collector.md) (`daemonset`)
 - [Gateways](components/gateways.md) (`gateway_logs`, `gateway_metrics`, `gateway_traces`)
+- [Trace router and trace processor](components/trace_processing.md) (`trace_router`, `trace_processor`)
 - [Large-target metrics](components/large_target_metrics.md) (`large_target_metrics`)
 - [Nodeless metrics](components/nodeless_metrics.md) (`nodeless_metrics`, `blackbox-exporter`)
 - [Cluster events](components/cluster_events.md) (`cluster_events`)
@@ -60,3 +62,4 @@ Each page covers one top-level key in `nktp/values.yaml`.
 - [Required target allocation](designs/target_allocation.md)
 - [kube-state-metrics](designs/kube_state_metrics.md)
 - [Blueprints in NKTP](designs/blueprints.md)
+- [Trace routing](designs/trace_routing.md)

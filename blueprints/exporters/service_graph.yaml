@@ -1,0 +1,38 @@
+blueprints:
+  exporters:
+    service_graph:
+      version: 0.1.0
+      description: |
+        Builds service graph metrics from a traces pipeline and sends them to an OTLP gRPC endpoint.
+        Use it only where all spans of a trace reach the same Collector.
+        Each Collector's metrics carry its own service.instance.id, so replicas do not overwrite each other.
+        Parameters:
+          exporter (required): otlp_grpc exporter settings for the metrics, passed unchanged.
+          connector (optional): service_graph connector settings. store.ttl defaults to 10s here, not the connector's 2s; the rest pass unchanged.
+          instance_id (optional): the service.instance.id to set. Default ${env:POD_NAME}.
+      template: |
+        {{- /* A call's client and server spans come from different senders, each with its own batching, and often arrive more than the connector's default 2s apart. An edge that is not paired within the TTL is dropped. */}}
+        {{- $connector := .values.connector | default dict }}
+        {{- $store := index $connector "store" | default dict }}
+        {{- if not (index $store "ttl") }}
+        {{- $_ := set $store "ttl" "10s" }}
+        {{- end }}
+        {{- $_ := set $connector "store" $store }}
+        connectors:
+          service_graph: {{ toJson $connector }}
+        processors:
+          resource:
+            attributes:
+              - key: service.instance.id
+                value: {{ default "${env:POD_NAME}" .values.instance_id | quote }}
+                action: upsert
+        exporters:
+          otlp_grpc: {{ required "service_graph: exporter is required" .values.exporter | toJson }}
+        pipelines:
+          traces:
+            receivers: [{{ .forward }}]
+            exporters: [service_graph]
+          metrics:
+            receivers: [service_graph]
+            processors: [resource]
+            exporters: [otlp_grpc]
