@@ -157,6 +157,40 @@ blueprint you pass replaces NKTP's blueprint of the same kind and type. A
 definition in a Collector's own `otelcol.config.blueprints` takes precedence for
 that Collector.
 
+## Use pipeline signals in a template
+
+Templates receive `.signals`, an alphabetically sorted list of unique signals
+from the pipelines that reference that blueprint instance. For example,
+`metrics/a`, `metrics/b`, and `logs` produce `[logs, metrics]`. Receiver and
+exporter instances have separate signal lists, even when their IDs match.
+
+A blueprint can use this list to create one internal pipeline per signal:
+
+```yaml
+blueprints:
+  exporters:
+    debug_signals:
+      version: 1.0.0
+      description: Export each referenced signal to the debug exporter.
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          {{- range .signals }}
+          {{ . }}:
+            receivers: [{{ $.forward }}]
+            exporters: [debug]
+          {{- end }}
+```
+
+Use `$.forward` inside the loop because `range` changes `.` to the current
+signal. Each instance still expands once and shares its forward connector
+across referencing pipelines.
+
+Existing templates and user parameters, including `.values.signals`, remain
+unchanged. Templates choose which internal pipelines to emit; the Collector
+checks whether their signals and components are compatible.
+
 ## Check the result
 
 Render the chart and look at the Collector's configuration. Run this from the

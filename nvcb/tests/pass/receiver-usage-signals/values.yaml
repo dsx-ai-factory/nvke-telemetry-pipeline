@@ -1,0 +1,32 @@
+# A receiver blueprint gets its signals from the pipelines that use it.
+blueprints:
+  receivers:
+    dynamic:
+      template: |
+        {{- $signals := .signals -}}
+        {{- if ne (toJson $signals) "[\"logs\",\"metrics\"]" -}}
+        {{- fail (printf "expected .signals [logs, metrics], got %s" (toJson $signals)) -}}
+        {{- end }}
+        receivers:
+          otlp:
+            protocols:
+              grpc:
+                endpoint: 0.0.0.0:4317
+        pipelines:
+          {{- range $signals }}
+          {{ . }}:
+            receivers: [otlp]
+            exporters: [{{ $.forward }}]
+          {{- end }}
+receivers:
+  blueprint/dynamic: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [blueprint/dynamic]
+      exporters: [debug]
+    logs:
+      receivers: [blueprint/dynamic]
+      exporters: [debug]

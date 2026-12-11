@@ -1,0 +1,51 @@
+---
+# Source: test-chart/templates/run.yaml
+connectors:
+  forward/exp/dynamic/a: {}
+  forward/exp/dynamic/b/nested: {}
+exporters:
+  debug/(exp/dynamic/a): {}
+  debug/(exp/dynamic/b/nested): {}
+  debug/native: {}
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+service:
+  pipelines:
+    logs:
+      exporters:
+      - forward/exp/dynamic/a
+      receivers:
+      - otlp
+    logs/(exp/dynamic/a):
+      exporters:
+      - debug/(exp/dynamic/a)
+      receivers:
+      - forward/exp/dynamic/a
+    metrics:
+      exporters:
+      - forward/exp/dynamic/a
+      receivers:
+      - otlp
+    metrics/(exp/dynamic/a):
+      exporters:
+      - debug/(exp/dynamic/a)
+      receivers:
+      - forward/exp/dynamic/a
+    profiles/native:
+      exporters:
+      - debug/native
+      receivers:
+      - otlp
+    traces:
+      exporters:
+      - forward/exp/dynamic/b/nested
+      receivers:
+      - otlp
+    traces/(exp/dynamic/b/nested):
+      exporters:
+      - debug/(exp/dynamic/b/nested)
+      receivers:
+      - forward/exp/dynamic/b/nested
