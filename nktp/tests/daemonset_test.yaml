@@ -771,7 +771,6 @@ tests:
             logs: null
             logs/nktp: null
             metrics: null
-            metrics/otlp: null
             traces: null
             traces/custom: {receivers: [otlp], exporters: [debug]}
     asserts:
@@ -833,7 +832,7 @@ tests:
       - notExists:
           path: spec.hostPID
 
-  - it: enriches pod logs and both OTLP transports while keeping scraped metrics in their own pipeline
+  - it: enriches pod logs, scraped metrics, and OTLP telemetry over both transports
     asserts:
       - equal:
           path: spec.args.feature-gates
@@ -876,9 +875,8 @@ tests:
             logs/nktp: {receivers: [forward/rcv/nktp_component_logs], processors: [memory_limiter, resource/node, k8s_attributes, redaction/basic_v1], exporters: [forward/exp/otlp_watchdog]}
             logs/(rcv/nktp_component_logs): {receivers: [file_log/(rcv/nktp_component_logs)], processors: [transform/(rcv/nktp_component_logs)], exporters: [forward/rcv/nktp_component_logs]}
             logs/(exp/otlp_watchdog): {receivers: [forward/exp/otlp_watchdog], exporters: [otlp_grpc/(exp/otlp_watchdog)]}
-            metrics: {receivers: [prometheus, forward/rcv/kubelet_metrics], processors: [memory_limiter, resource/node], exporters: [forward/exp/otlp_gateway]}
+            metrics: {receivers: [prometheus, forward/rcv/kubelet_metrics, otlp], processors: [memory_limiter, resource/node, k8s_attributes], exporters: [forward/exp/otlp_gateway]}
             metrics/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/metrics/(exp/otlp_gateway)]}
-            metrics/otlp: {receivers: [otlp], processors: [memory_limiter, resource/node, k8s_attributes], exporters: [forward/exp/otlp_gateway]}
             metrics/(rcv/kubelet_metrics): {receivers: [prometheus/(rcv/kubelet_metrics)], exporters: [forward/rcv/kubelet_metrics]}
             traces: {receivers: [otlp], processors: [memory_limiter, resource/node, k8s_attributes], exporters: [forward/exp/otlp_gateway]}
             traces/(exp/otlp_gateway): {receivers: [forward/exp/otlp_gateway], processors: [redaction/basic_v1/(exp/otlp_gateway)], exporters: [otlp_grpc/traces/(exp/otlp_gateway)]}

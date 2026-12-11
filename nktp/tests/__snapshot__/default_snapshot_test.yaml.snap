@@ -1363,9 +1363,11 @@ matches the snapshot with default values:
               processors:
                 - memory_limiter
                 - resource/node
+                - k8s_attributes
               receivers:
                 - prometheus
                 - forward/rcv/kubelet_metrics
+                - otlp
             metrics/(exp/otlp_gateway):
               exporters:
                 - otlp_grpc/metrics/(exp/otlp_gateway)
@@ -1378,15 +1380,6 @@ matches the snapshot with default values:
                 - forward/rcv/kubelet_metrics
               receivers:
                 - prometheus/(rcv/kubelet_metrics)
-            metrics/otlp:
-              exporters:
-                - forward/exp/otlp_gateway
-              processors:
-                - memory_limiter
-                - resource/node
-                - k8s_attributes
-              receivers:
-                - otlp
             traces:
               exporters:
                 - forward/exp/otlp_gateway

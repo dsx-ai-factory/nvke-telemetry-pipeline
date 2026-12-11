@@ -113,12 +113,17 @@ its sidecar but not its Target Allocator. Use an existing class with
 
 ## Kubernetes metadata
 
-By default, the node Collector's `k8s_attributes` processor enriches pod logs
-and OTLP logs, metrics, and traces with Kubernetes resource attributes. It
-watches pods on its own node using `NODE_NAME` and shares that watch across
-pipelines. It uses `k8s.pod.uid` when present, including the UID extracted from
-the log file path. For OTLP without a UID, it uses the connection's source IP
-when it matches a local pod.
+By default, the node Collector's `k8s_attributes` processor enriches pod logs,
+scraped metrics, and OTLP logs, metrics, and traces with Kubernetes resource
+attributes. It watches pods on its own node using `NODE_NAME` and shares that
+watch across pipelines. It uses `k8s.pod.uid` when present, including the UID
+extracted from the log file path or supplied by Kubernetes scrape discovery.
+For OTLP without a UID, it uses the connection's source IP when it matches a
+local pod. Telemetry without a matching pod continues through the pipeline.
+
+For a scrape, enrichment describes the pod serving the metrics. On
+kube-state-metrics samples, for example, the resource describes the exporter
+pod while each sample's labels still describe the Kubernetes object it reports.
 
 Enrichment adds namespace, pod, and workload names when available. The
 processor derives Deployment and CronJob names from ReplicaSet and Job names.
@@ -132,26 +137,14 @@ and pipeline overrides to inherit these defaults. After upgrading, you can
 remove the old enrichment ClusterRole and ClusterRoleBinding you applied
 manually. Keep any custom service account still referenced by the Collector.
 
-### Upgrading with metrics pipeline overrides
+### Custom metrics pipelines
 
-Under `daemonset.otelcol.config.service.pipelines`, `metrics` handles Prometheus
-and kubelet scrapes, and `metrics/otlp` handles OTLP metrics. On upgrade, review
-any overrides to the old `metrics` pipeline.
-
-- If `metrics.receivers` includes `otlp` alongside scrape receivers, remove
-  `otlp` from that list to avoid forwarding OTLP metrics twice. The default
-  scrape list includes `blueprint/kubelet_metrics`.
-- If your old `metrics.receivers` was `[otlp]`, replace the entire `metrics`
-  override with `metrics: null`. This keeps OTLP metrics on `metrics/otlp` and
-  leaves Prometheus and kubelet scrapes disabled. An empty `receivers` list
-  prevents the Collector from starting.
-- Keep scrape-specific settings under `metrics`. Copy the processors and
-  exporters you intend for OTLP metrics to `metrics/otlp`. Helm replaces whole
-  lists, so include `k8s_attributes` in the OTLP processor list if you want
-  enrichment. The default OTLP exporter list uses `blueprint/otlp_gateway`.
-- If you previously kept OTLP metrics local, set `metrics/otlp.exporters` to
-  your local exporters. If you want to disable the OTLP metrics pipeline
-  entirely, set `metrics/otlp: null` and omit `otlp` from `metrics.receivers`.
+Under `daemonset.otelcol.config.service.pipelines`, the default `metrics`
+pipeline handles Prometheus scrapes, kubelet scrapes, and OTLP metrics. Helm
+replaces whole lists when you override them. Use `metrics.receivers: [otlp]`
+for OTLP metrics only, or omit `otlp` from the list for scrapes only. Include
+`k8s_attributes` after `resource/node` in a custom processor list to keep
+enrichment.
 
 ## Kubernetes API access
 

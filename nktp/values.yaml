@@ -2316,11 +2316,7 @@ daemonset:
             processors: [memory_limiter, resource/node, k8s_attributes, redaction/basic_v1]
             exporters: [blueprint/otlp_watchdog]
           metrics:
-            receivers: [prometheus, blueprint/kubelet_metrics]
-            processors: [memory_limiter, resource/node]
-            exporters: [blueprint/otlp_gateway]
-          metrics/otlp:
-            receivers: [otlp]
+            receivers: [prometheus, blueprint/kubelet_metrics, otlp]
             processors: [memory_limiter, resource/node, k8s_attributes]
             exporters: [blueprint/otlp_gateway]
           traces:
