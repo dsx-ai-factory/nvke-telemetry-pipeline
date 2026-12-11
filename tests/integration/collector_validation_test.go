@@ -33,8 +33,8 @@ import (
 // sidecar configuration the chart renders, with the default values and with
 // each example under docs/examples. Validation builds every pipeline, so each
 // configuration runs in a container that reproduces what its Pod provides:
-// the environment variables, the volume mounts as empty paths, the service
-// account token, and the Operator's target allocator rewrite. Configurations
+// the environment variables, the host filesystem root as an empty path, the
+// service account token, and the Operator's target allocator rewrite. Configurations
 // identical to one already validated are not run again.
 func TestCollectorConfigValidation(t *testing.T) {
 	runs := chartValidationRuns(t)
@@ -100,8 +100,6 @@ type collectorResource struct {
 		Image           string
 		Config          object
 		Env             []envVar
-		Volumes         []volume
-		VolumeMounts    []volumeMount
 		InitContainers  []container
 		TargetAllocator struct {
 			Enabled                       bool
@@ -111,11 +109,10 @@ type collectorResource struct {
 }
 
 type container struct {
-	Name         string
-	Image        string
-	Args         []string
-	Env          []envVar
-	VolumeMounts []volumeMount
+	Name  string
+	Image string
+	Args  []string
+	Env   []envVar
 }
 
 type envVar struct {
@@ -126,23 +123,12 @@ type envVar struct {
 	}
 }
 
-type volume struct {
-	Name     string
-	HostPath *struct{ Type string }
-}
-
-type volumeMount struct {
-	Name      string
-	MountPath string
-}
-
 // validationRun is one configuration to validate and the environment it runs in.
 type validationRun struct {
 	name   string
 	image  string
 	config object
 	env    []string
-	mounts map[string]bool
 }
 
 func renderedCollectors(t *testing.T, rendered []byte) []collectorResource {
@@ -177,10 +163,6 @@ func validationRuns(t *testing.T, collector collectorResource) []validationRun {
 	t.Helper()
 	spec := collector.Spec
 	podName := collector.Metadata.Name + "-collector-0"
-	fileVolumes := map[string]bool{}
-	for _, v := range spec.Volumes {
-		fileVolumes[v.Name] = v.HostPath != nil && v.HostPath.Type == "File"
-	}
 
 	config := spec.Config
 	if spec.TargetAllocator.Enabled {
@@ -192,7 +174,6 @@ func validationRuns(t *testing.T, collector collectorResource) []validationRun {
 		image:  spec.Image,
 		config: config,
 		env:    append(podEnv(spec.Env, podName), "POD_NAME="+podName),
-		mounts: mounts(spec.VolumeMounts, fileVolumes),
 	}
 	runs := []validationRun{main}
 	for _, init := range spec.InitContainers {
@@ -208,7 +189,6 @@ func validationRuns(t *testing.T, collector collectorResource) []validationRun {
 				image:  init.Image,
 				config: sidecar,
 				env:    podEnv(init.Env, podName),
-				mounts: mounts(init.VolumeMounts, fileVolumes),
 			})
 		}
 	}
@@ -270,25 +250,11 @@ func podEnv(vars []envVar, podName string) []string {
 	return env
 }
 
-// mounts maps each mount path to whether its volume is a single file.
-func mounts(volumeMounts []volumeMount, fileVolumes map[string]bool) map[string]bool {
-	paths := make(map[string]bool, len(volumeMounts))
-	for _, m := range volumeMounts {
-		paths[m.MountPath] = fileVolumes[m.Name]
-	}
-	return paths
-}
-
 func (r validationRun) digest(t *testing.T) string {
 	t.Helper()
-	paths := make([]string, 0, len(r.mounts))
-	for path, file := range r.mounts {
-		paths = append(paths, fmt.Sprintf("%s:%t", path, file))
-	}
-	sort.Strings(paths)
 	env := append([]string(nil), r.env...)
 	sort.Strings(env)
-	data, err := yaml.Marshal(object{"image": r.image, "config": r.config, "env": env, "mounts": paths})
+	data, err := yaml.Marshal(object{"image": r.image, "config": r.config, "env": env})
 	require.NoError(t, err)
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
@@ -315,20 +281,8 @@ func (r validationRun) validate(t *testing.T, serviceAccount string) {
 	args := []string{"run", "--rm", "--pull=never", "--name", container,
 		"-v", configPath + ":/etc/otelcol/config.yaml:ro",
 		"-v", serviceAccount + ":/var/run/secrets/kubernetes.io/serviceaccount:ro",
-	}
-	paths := make([]string, 0, len(r.mounts))
-	for path := range r.mounts {
-		paths = append(paths, path)
-	}
-	sort.Strings(paths)
-	for i, path := range paths {
-		source := filepath.Join(dir, fmt.Sprintf("mount-%d", i))
-		if r.mounts[path] {
-			require.NoError(t, os.WriteFile(source, nil, 0o644))
-		} else {
-			require.NoError(t, os.Mkdir(source, 0o755))
-		}
-		args = append(args, "-v", source+":"+path+":ro")
+		// The host receivers check at build time that their root_path exists.
+		"--tmpfs", "/hostfs:ro",
 	}
 	for _, e := range r.env {
 		args = append(args, "-e", e)
