@@ -1,0 +1,21 @@
+# An exporter blueprint does not have to use every supported signal.
+blueprints:
+  exporters:
+    destination:
+      signalsSupported: [logs, metrics, traces]
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          metrics:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+receivers:
+  otlp: {}
+exporters:
+  blueprint/destination: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [blueprint/destination]

@@ -1,0 +1,20 @@
+---
+# Source: test-chart/templates/run.yaml
+connectors:
+  forward/exp/destination: {}
+exporters:
+  debug/(exp/destination): {}
+receivers:
+  otlp: {}
+service:
+  pipelines:
+    metrics:
+      exporters:
+      - forward/exp/destination
+      receivers:
+      - otlp
+    metrics/(exp/destination):
+      exporters:
+      - debug/(exp/destination)
+      receivers:
+      - forward/exp/destination

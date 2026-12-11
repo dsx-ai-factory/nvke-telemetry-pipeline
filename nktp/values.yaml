@@ -229,6 +229,85 @@ blueprints:
             processors: [redaction/basic_v1]
             exporters: [otlp_grpc/{{ . }}]
           {{- end }}
+    otlp_trace_router:
+      version: 0.1.0
+      description: |
+        Redacts credentials, then sends traces to the NKTP trace router over OTLP
+        gRPC, with mTLS using the client certificate mounted at
+        /etc/nktp/internal-tls/client.
+        Use it in a traces pipeline in place of otlp_gateway, with trace_router and
+        trace_processor enabled.
+        Parameters:
+          queue_size (required): bytes in the in-memory sending queue.
+          num_consumers (optional): concurrent exports. Defaults to 32.
+          tls (optional): replaces the default mTLS settings, such as {insecure: true}.
+          blocked_key_patterns (optional): patterns for attribute keys whose values are redacted. Defaults to credential_keys.
+          blocked_values (optional): patterns for values to redact. Defaults to bearer_tokens and credential_assignments.
+        Both pattern parameters work as they do on otlp_gateway, and have the same
+        defaults. They map a name to a pattern and merge with the defaults by name: a
+        new name adds a pattern, a default's name replaces that default, and null
+        removes it.
+      template: |
+        {{- $values := .values }}
+        {{- $patterns := dict
+              "blocked_key_patterns" (dict
+                "credential_keys" `(?i)(?:(?:^|[._-])(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie)|(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))$$`)
+              "blocked_values" (dict
+                "bearer_tokens" `(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*`
+                "credential_assignments" `(?i)"?\b(?:[A-Za-z0-9]+[._-])*(?:password|passwd|secret|token|(?:access|refresh|id|session|auth)[._-]?token|(?:access|secret|private|api)[._-]?key|secret[._-]?access[._-]?key|client[._-]?secret|authorization|(?:set[._-]?)?cookie|[A-Za-z0-9]*(?-i:[a-z0-9])(?:(?-i:P)(?:assword|asswd|rivate[._-]?key)|(?-i:S)ecret|(?-i:T)oken|(?-i:A)(?:pi[._-]?key|ccess[._-]?key|uthorization)|(?-i:C)ookie))"?\s*[:=]\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)\s+)?[^\s,;"]+)`) }}
+        {{- range $parameter, $defaults := $patterns }}
+        {{- range $name, $pattern := index $values $parameter }}
+        {{- if $pattern }}
+        {{- $_ := set $defaults $name $pattern }}
+        {{- else }}
+        {{- $_ := unset $defaults $name }}
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        processors:
+          redaction/basic_v1:
+            allow_all_keys: true
+            redact_all_types: true
+            summary: silent
+            blocked_key_patterns:
+              {{- range $patterns.blocked_key_patterns }}
+              - {{ toJson . }}
+              {{- end }}
+            blocked_values:
+              {{- range $patterns.blocked_values }}
+              - {{ toJson . }}
+              {{- end }}
+        exporters:
+          otlp_grpc:
+            endpoint: dns:///nktp-trace-router-collector-headless:4317
+            balancer_name: round_robin
+            {{- with $values.tls }}
+            tls: {{ toJson . }}
+            {{- else }}
+            tls:
+              server_name_override: nktp-trace-router-collector
+              ca_file: /etc/nktp/internal-tls/client/ca.crt
+              cert_file: /etc/nktp/internal-tls/client/tls.crt
+              key_file: /etc/nktp/internal-tls/client/tls.key
+              reload_interval: 1h
+            {{- end }}
+            retry_on_failure:
+              max_elapsed_time: 30m # The trace router holds no data, so this queue is what rides out a failing trace processor replica.
+            sending_queue:
+              block_on_overflow: true
+              sizer: bytes
+              queue_size: {{ required "otlp_trace_router: queue_size is required" $values.queue_size | toJson }}
+              num_consumers: {{ $values.num_consumers | default 32 | toJson }}
+              batch:
+                sizer: bytes
+                min_size: 1048576
+                max_size: 2097152
+                flush_timeout: 1s
+        pipelines:
+          traces:
+            receivers: [{{ .forward }}]
+            processors: [redaction/basic_v1]
+            exporters: [otlp_grpc]
     otlp_watchdog:
       version: 0.1.0
       description: |
@@ -272,6 +351,71 @@ blueprints:
             receivers: [{{ $forward }}]
             exporters: [otlp_grpc]
           {{- end }}
+    service_graph:
+      version: 0.1.0
+      description: |
+        Builds service graph metrics from a traces pipeline and sends them to an OTLP gRPC endpoint.
+        Use it only where all spans of a trace reach the same Collector.
+        Each Collector's metrics carry its own service.instance.id, so replicas do not overwrite each other.
+        Parameters:
+          exporter (required): otlp_grpc exporter settings for the metrics, passed unchanged.
+          connector (optional): service_graph connector settings. store.ttl defaults to 10s here, not the connector's 2s; the rest pass unchanged.
+          instance_id (optional): the service.instance.id to set. Default ${env:POD_NAME}.
+      template: |
+        {{- /* A call's client and server spans come from different senders, each with its own batching, and often arrive more than the connector's default 2s apart. An edge that is not paired within the TTL is dropped. */}}
+        {{- $connector := .values.connector | default dict }}
+        {{- $store := index $connector "store" | default dict }}
+        {{- if not (index $store "ttl") }}
+        {{- $_ := set $store "ttl" "10s" }}
+        {{- end }}
+        {{- $_ := set $connector "store" $store }}
+        connectors:
+          service_graph: {{ toJson $connector }}
+        processors:
+          resource:
+            attributes:
+              - key: service.instance.id
+                value: {{ default "${env:POD_NAME}" .values.instance_id | quote }}
+                action: upsert
+        exporters:
+          otlp_grpc: {{ required "service_graph: exporter is required" .values.exporter | toJson }}
+        pipelines:
+          traces:
+            receivers: [{{ .forward }}]
+            exporters: [service_graph]
+          metrics:
+            receivers: [service_graph]
+            processors: [resource]
+            exporters: [otlp_grpc]
+    tail_sampling:
+      version: 0.1.0
+      description: |
+        Samples whole traces and sends the kept traces to an OTLP gRPC endpoint.
+        Use it only where all spans of a trace reach the same Collector.
+        Parameters:
+          policies (required): the tail_sampling processor's policies.
+          exporter (required): otlp_grpc exporter settings for the kept traces, passed unchanged.
+          decision_wait (optional): how long to wait for a trace's spans before deciding. Default 30s.
+          num_traces (optional): the number of traces held in memory. The oldest are dropped first.
+          decision_cache (optional): passed to the processor unchanged.
+      template: |
+        processors:
+          tail_sampling:
+            decision_wait: {{ default "30s" .values.decision_wait }}
+            {{- with .values.num_traces }}
+            num_traces: {{ . }}
+            {{- end }}
+            {{- with .values.decision_cache }}
+            decision_cache: {{ toJson . }}
+            {{- end }}
+            policies: {{ required "tail_sampling: policies is required" .values.policies | toJson }}
+        exporters:
+          otlp_grpc: {{ required "tail_sampling: exporter is required" .values.exporter | toJson }}
+        pipelines:
+          traces:
+            receivers: [{{ .forward }}]
+            processors: [tail_sampling]
+            exporters: [otlp_grpc]
   receivers:
     host_logs:
       version: 0.1.0
@@ -1983,6 +2127,622 @@ gateway_traces:
               processors: [memory_limiter, tail_sampling]
               exporters: [blueprint/otlp_watchdog]
 
+# Optional. Sends each span to the trace processor replica that owns its trace
+# ID. Enable it together with trace_processor, and send the node collector's
+# traces to it with blueprint/otlp_trace_router. See docs/guides/configure_trace_processing.md.
+trace_router:
+  enabled: false
+  kubernetes:
+    mode: deployment # Holds no trace state, so replicas are interchangeable and can autoscale.
+    managementState: managed
+    upgradeStrategy: automatic
+    # replicas is left unset here: once the autoscaler has changed the count, a
+    # chart upgrade that also sets it fails or resets it in one step. For a fixed
+    # size, set replicas and set autoscaler to null.
+    autoscaler:
+      minReplicas: 2
+      maxReplicas: 128
+      targetCPUUtilization: 60
+      targetMemoryUtilization: 100
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          selectPolicy: Max
+          policies:
+            - type: Percent
+              value: 200
+              periodSeconds: 15
+            - type: Pods
+              value: 8
+              periodSeconds: 15
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "4"
+        memory: 2Gi
+    env:
+      - name: GOMEMLIMIT
+        value: 768MiB # Runtime target below the memory limiter soft threshold.
+      - name: GOGC
+        value: "50" # More frequent GC trades CPU for lower heap growth.
+    podDisruptionBudget:
+      maxUnavailable: 25%
+    terminationGracePeriodSeconds: 60
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: nktp-trace-router-collector
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: nktp-trace-router-collector
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+    volumes:
+      - name: internal-tls-server
+        secret:
+          secretName: nktp-trace-router-server-tls
+          items:
+            - {key: tls.crt, path: tls.crt}
+            - {key: tls.key, path: tls.key}
+            - {key: ca.crt, path: ca.crt}
+      - name: internal-tls-client
+        secret:
+          secretName: nktp-trace-router-client-tls
+          items:
+            - {key: tls.crt, path: tls.crt}
+            - {key: tls.key, path: tls.key}
+            - {key: ca.crt, path: ca.crt}
+    volumeMounts:
+      - name: internal-tls-server
+        mountPath: /etc/nktp/internal-tls/server
+        readOnly: true
+      - name: internal-tls-client
+        mountPath: /etc/nktp/internal-tls/client
+        readOnly: true
+  otelcol:
+    # Set a custom image for this workload only.
+    # image:
+    #   registry: ghcr.io
+    #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+    #   tag: 0.166.0
+    config:
+      extensions:
+        health_check:
+          endpoint: 0.0.0.0:13133
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: 0.0.0.0:4317
+              tls:
+                cert_file: /etc/nktp/internal-tls/server/tls.crt
+                key_file: /etc/nktp/internal-tls/server/tls.key
+                client_ca_file: /etc/nktp/internal-tls/server/ca.crt
+                reload_interval: 1h
+              keepalive:
+                server_parameters:
+                  # GOAWAY at 1m (+/-10% jitter) lets clients reconnect through the Service,
+                  # so new replicas receive traffic sooner after scale-up.
+                  max_connection_age: 1m
+                  max_connection_age_grace: 30s # Increase if in-flight exports need longer before forced closure.
+      processors:
+        memory_limiter:
+          check_interval: 500ms # Poll Go heap Alloc. Bursts can allocate between checks.
+          limit_percentage: 80 # Hard heap threshold, 1.6Gi. Leaves room below the container cap.
+          spike_limit_percentage: 25 # Subtract from hard threshold for soft refusal at 55% (1.1Gi).
+      exporters:
+        # Sends each span to the trace processor replica its trace ID hashes to.
+        load_balancing:
+          routing_key: traceID
+          resolver:
+            # A trace processor replica that is not ready leaves the ring, and its
+            # trace IDs go to the other replicas until it returns. Needs the Role
+            # in templates/trace-router-rbac.yaml.
+            k8s:
+              service: nktp-trace-processor-collector-headless
+              ports: [4317]
+              return_hostnames: true # A restarted replica gets its own trace IDs back.
+          # The router holds no data. A batch it cannot deliver is refused, and
+          # the node collector that sent it keeps it in its own queue and retries
+          # it, through any router, against the replicas known at that time.
+          # A queue or retry here holds back the healthy replicas' spans while
+          # one replica fails. The queue is on by default upstream.
+          retry_on_failure:
+            enabled: false
+          sending_queue:
+            enabled: false
+          protocol:
+            otlp:
+              tls:
+                server_name_override: nktp-trace-processor-collector
+                ca_file: /etc/nktp/internal-tls/client/ca.crt
+                cert_file: /etc/nktp/internal-tls/client/tls.crt
+                key_file: /etc/nktp/internal-tls/client/tls.key
+                reload_interval: 1h
+              retry_on_failure:
+                enabled: false # Replicas are sent to in turn under one deadline, so waiting to retry one would use up the time for the rest.
+              sending_queue:
+                enabled: false # Spans queued for one replica would be dropped when it leaves the ring.
+      service:
+        extensions: [health_check]
+        telemetry:
+          resource:
+            service.name: nktp-trace-router
+            service.instance.id: ${env:POD_NAME}
+          metrics:
+            readers:
+              - periodic:
+                  exporter:
+                    otlp:
+                      protocol: http/protobuf
+                      endpoint: http://127.0.0.1:4319
+          logs:
+            processors:
+              - batch:
+                  exporter:
+                    otlp:
+                      protocol: http/protobuf
+                      endpoint: http://127.0.0.1:4319
+          traces:
+            level: basic
+            processors:
+              - batch:
+                  schedule_delay: 1000 # Milliseconds. Keeps spans of one trace close together for tail sampling.
+                  exporter:
+                    otlp:
+                      protocol: http/protobuf
+                      endpoint: http://127.0.0.1:4319
+        pipelines:
+          traces:
+            receivers: [otlp]
+            processors: [memory_limiter]
+            exporters: [load_balancing]
+  # Native sidecar for this workload's own telemetry. It buffers through outages,
+  # keeps only error and slow traces, and exports over gRPC to nktp-watchdog-collector:4317.
+  sidecar:
+    kubernetes:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+      env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: GOMEMLIMIT
+          value: 192MiB # Soft Go runtime target at 75% of the container limit.
+      startupProbe: # The main Collector starts after this succeeds.
+        httpGet:
+          path: /
+          port: 13134
+        periodSeconds: 1
+        failureThreshold: 30
+      livenessProbe:
+        httpGet:
+          path: /
+          port: 13134
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: internal-tls-client
+          mountPath: /etc/nktp/internal-tls/client
+          readOnly: true
+    otelcol:
+      # Set a custom image for this sidecar only.
+      # image:
+      #   registry: ghcr.io
+      #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      #   tag: 0.166.0
+      config:
+        extensions:
+          health_check:
+            endpoint: 0.0.0.0:13134 # Kubelet probes use the Pod IP.
+        receivers:
+          otlp:
+            protocols:
+              http:
+                endpoint: 127.0.0.1:4319 # Reachable only from containers in this Pod.
+                keepalive:
+                  idle_timeout: 5m # Longer than the 60s metric interval, so a reused connection is not closed mid-request.
+        processors:
+          memory_limiter:
+            check_interval: 500ms
+            limit_percentage: 80 # Hard heap threshold, 204.8Mi.
+            spike_limit_percentage: 25 # Soft refusal at 55% (140.8Mi).
+          tail_sampling:
+            decision_wait: 5s # Covers the 1s SDK flush interval with margin.
+            num_traces: 5000 # Bounds traces held in memory. The oldest are dropped first.
+            decision_cache:
+              sampled_cache_size: 50000 # Late spans of a kept trace are also kept.
+            policies:
+              - name: errors
+                type: status_code
+                status_code:
+                  status_codes: [ERROR]
+              - name: slow # Any single span longer than 1s. Trace duration includes up to 1s of export batching.
+                type: ottl_condition
+                ottl_condition:
+                  error_mode: ignore
+                  span:
+                    - end_time_unix_nano - start_time_unix_nano > 1000000000
+        exporters:
+          blueprint/otlp_watchdog:
+            queue_size: 16777216 # 16MiB for each of the 3 signal queues, 48MiB in total. When full, the sidecar refuses new data.
+        service:
+          extensions: [health_check]
+          telemetry:
+            resource:
+              service.name: nktp-trace-router-sidecar
+              service.instance.id: ${env:POD_NAME}
+            # Own metrics and logs go through this sidecar's own buffer.
+            metrics:
+              readers:
+                - periodic:
+                    exporter:
+                      otlp:
+                        protocol: http/protobuf
+                        endpoint: http://127.0.0.1:4319
+            logs:
+              processors:
+                - batch:
+                    exporter:
+                      otlp:
+                        protocol: http/protobuf
+                        endpoint: http://127.0.0.1:4319
+            traces:
+              level: none # Export failures already show in this sidecar's metrics and logs.
+          pipelines:
+            metrics:
+              receivers: [otlp]
+              processors: [memory_limiter]
+              exporters: [blueprint/otlp_watchdog]
+            logs:
+              receivers: [otlp]
+              processors: [memory_limiter]
+              exporters: [blueprint/otlp_watchdog]
+            traces:
+              receivers: [otlp]
+              processors: [memory_limiter, tail_sampling]
+              exporters: [blueprint/otlp_watchdog]
+
+# Optional. Receives spans from the trace router, so that all spans of a trace
+# are on one replica, for processing that needs whole traces such as tail
+# sampling or a service graph. Sends the result to the traces gateway. Enable it
+# together with trace_router. See docs/guides/configure_trace_processing.md.
+trace_processor:
+  enabled: false
+  kubernetes:
+    mode: statefulset # A stable Pod hostname keeps each replica's share of trace IDs across restarts.
+    managementState: managed
+    upgradeStrategy: automatic
+    # Every change in the replicas moves trace IDs to a different replica and
+    # splits the traces in flight, so the autoscaler is slow on purpose: one
+    # replica per step, at most one step every 30 minutes, and down only after an
+    # hour of lower demand. Those are the longest periods Kubernetes accepts.
+    # Size the workload with minReplicas. A high minimum keeps resizes rare.
+    # For a fixed size, set replicas and set autoscaler to null.
+    # replicas is left unset here: once the autoscaler has changed the count, a
+    # chart upgrade that also sets it fails or resets it in one step.
+    autoscaler:
+      minReplicas: 2
+      maxReplicas: 16
+      # CPU does not show how full a sampling replica is. Memory does: it follows
+      # the span rate and the decision wait. 200% of the request is about 1Gi.
+      targetMemoryUtilization: 200
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 300
+          selectPolicy: Min
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 1800
+        scaleDown:
+          stabilizationWindowSeconds: 3600
+          selectPolicy: Min
+          policies:
+            - type: Pods
+              value: 1
+              periodSeconds: 1800
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        cpu: "4"
+        memory: 4Gi
+    env:
+      - name: GOMEMLIMIT
+        value: 1536MiB # Runtime target below the memory limiter soft threshold.
+      - name: GOGC
+        value: "50" # More frequent GC trades CPU for lower heap growth.
+    podDisruptionBudget:
+      maxUnavailable: 1 # Each replica that leaves splits the traces in flight on it.
+    terminationGracePeriodSeconds: 60
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: nktp-trace-processor-collector
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: ScheduleAnyway
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: nktp-trace-processor-collector
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: [ALL]
+    volumes:
+      - name: internal-tls-server
+        secret:
+          secretName: nktp-trace-processor-server-tls
+          items:
+            - {key: tls.crt, path: tls.crt}
+            - {key: tls.key, path: tls.key}
+            - {key: ca.crt, path: ca.crt}
+      - name: internal-tls-client
+        secret:
+          secretName: nktp-trace-processor-client-tls
+          items:
+            - {key: tls.crt, path: tls.crt}
+            - {key: tls.key, path: tls.key}
+            - {key: ca.crt, path: ca.crt}
+    volumeMounts:
+      - name: internal-tls-server
+        mountPath: /etc/nktp/internal-tls/server
+        readOnly: true
+      - name: internal-tls-client
+        mountPath: /etc/nktp/internal-tls/client
+        readOnly: true
+  otelcol:
+    # Set a custom image for this workload only.
+    # image:
+    #   registry: ghcr.io
+    #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+    #   tag: 0.166.0
+    config:
+      extensions:
+        health_check:
+          endpoint: 0.0.0.0:13133
+      receivers:
+        # Spans from the trace router, which sends each trace ID to one replica.
+        otlp:
+          protocols:
+            grpc:
+              endpoint: 0.0.0.0:4317
+              tls:
+                cert_file: /etc/nktp/internal-tls/server/tls.crt
+                key_file: /etc/nktp/internal-tls/server/tls.key
+                client_ca_file: /etc/nktp/internal-tls/server/ca.crt
+                reload_interval: 1h
+      processors:
+        memory_limiter:
+          check_interval: 500ms # Poll Go heap Alloc. Bursts can allocate between checks.
+          limit_percentage: 80 # Hard heap threshold, 3.2Gi. Leaves room below the container cap.
+          spike_limit_percentage: 25 # Subtract from hard threshold for soft refusal at 55% (2.2Gi).
+      exporters:
+        # Keeps whole traces that match a policy and sends them to the traces gateway.
+        blueprint/tail_sampling:
+          decision_wait: 30s
+          policies:
+            - name: errors
+              type: status_code
+              status_code:
+                status_codes: [ERROR]
+            - name: slow
+              type: latency
+              latency:
+                threshold_ms: 1000
+            - name: sample
+              type: probabilistic
+              probabilistic:
+                sampling_percentage: 10
+          exporter:
+            endpoint: dns:///nktp-gateway-traces-collector-headless:4317
+            balancer_name: round_robin
+            tls:
+              server_name_override: nktp-gateway-traces-collector
+              ca_file: /etc/nktp/internal-tls/client/ca.crt
+              cert_file: /etc/nktp/internal-tls/client/tls.crt
+              key_file: /etc/nktp/internal-tls/client/tls.key
+              reload_interval: 1h
+            retry_on_failure:
+              max_elapsed_time: 30m
+            sending_queue:
+              block_on_overflow: true
+              sizer: bytes
+              queue_size: 67108864 # 64MiB to buffer traces while gateways scale.
+              num_consumers: 32
+              batch:
+                sizer: bytes
+                min_size: 1048576
+                max_size: 2097152
+                flush_timeout: 1s
+      service:
+        extensions: [health_check]
+        telemetry:
+          resource:
+            service.name: nktp-trace-processor
+            service.instance.id: ${env:POD_NAME}
+          metrics:
+            readers:
+              - periodic:
+                  exporter:
+                    otlp:
+                      protocol: http/protobuf
+                      endpoint: http://127.0.0.1:4319
+          logs:
+            processors:
+              - batch:
+                  exporter:
+                    otlp:
+                      protocol: http/protobuf
+                      endpoint: http://127.0.0.1:4319
+          traces:
+            level: basic
+            processors:
+              - batch:
+                  schedule_delay: 1000 # Milliseconds. Keeps spans of one trace close together for tail sampling.
+                  exporter:
+                    otlp:
+                      protocol: http/protobuf
+                      endpoint: http://127.0.0.1:4319
+        pipelines:
+          # Each exporter here receives its own copy of every span, so they run side
+          # by side. To build a service graph from all spans, declare
+          # blueprint/service_graph and add it to this list. The order does not matter.
+          traces:
+            receivers: [otlp]
+            processors: [memory_limiter]
+            exporters: [blueprint/tail_sampling]
+  # Native sidecar for this workload's own telemetry. It buffers through outages,
+  # keeps only error and slow traces, and exports over gRPC to nktp-watchdog-collector:4317.
+  sidecar:
+    kubernetes:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+      env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: GOMEMLIMIT
+          value: 192MiB # Soft Go runtime target at 75% of the container limit.
+      startupProbe: # The main Collector starts after this succeeds.
+        httpGet:
+          path: /
+          port: 13134
+        periodSeconds: 1
+        failureThreshold: 30
+      livenessProbe:
+        httpGet:
+          path: /
+          port: 13134
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: internal-tls-client
+          mountPath: /etc/nktp/internal-tls/client
+          readOnly: true
+    otelcol:
+      # Set a custom image for this sidecar only.
+      # image:
+      #   registry: ghcr.io
+      #   repository: open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+      #   tag: 0.166.0
+      config:
+        extensions:
+          health_check:
+            endpoint: 0.0.0.0:13134 # Kubelet probes use the Pod IP.
+        receivers:
+          otlp:
+            protocols:
+              http:
+                endpoint: 127.0.0.1:4319 # Reachable only from containers in this Pod.
+                keepalive:
+                  idle_timeout: 5m # Longer than the 60s metric interval, so a reused connection is not closed mid-request.
+        processors:
+          memory_limiter:
+            check_interval: 500ms
+            limit_percentage: 80 # Hard heap threshold, 204.8Mi.
+            spike_limit_percentage: 25 # Soft refusal at 55% (140.8Mi).
+          tail_sampling:
+            decision_wait: 5s # Covers the 1s SDK flush interval with margin.
+            num_traces: 5000 # Bounds traces held in memory. The oldest are dropped first.
+            decision_cache:
+              sampled_cache_size: 50000 # Late spans of a kept trace are also kept.
+            policies:
+              - name: errors
+                type: status_code
+                status_code:
+                  status_codes: [ERROR]
+              - name: slow # Any single span longer than 1s. Trace duration includes up to 1s of export batching.
+                type: ottl_condition
+                ottl_condition:
+                  error_mode: ignore
+                  span:
+                    - end_time_unix_nano - start_time_unix_nano > 1000000000
+        exporters:
+          blueprint/otlp_watchdog:
+            queue_size: 16777216 # 16MiB for each of the 3 signal queues, 48MiB in total. When full, the sidecar refuses new data.
+        service:
+          extensions: [health_check]
+          telemetry:
+            resource:
+              service.name: nktp-trace-processor-sidecar
+              service.instance.id: ${env:POD_NAME}
+            # Own metrics and logs go through this sidecar's own buffer.
+            metrics:
+              readers:
+                - periodic:
+                    exporter:
+                      otlp:
+                        protocol: http/protobuf
+                        endpoint: http://127.0.0.1:4319
+            logs:
+              processors:
+                - batch:
+                    exporter:
+                      otlp:
+                        protocol: http/protobuf
+                        endpoint: http://127.0.0.1:4319
+            traces:
+              level: none # Export failures already show in this sidecar's metrics and logs.
+          pipelines:
+            metrics:
+              receivers: [otlp]
+              processors: [memory_limiter]
+              exporters: [blueprint/otlp_watchdog]
+            logs:
+              receivers: [otlp]
+              processors: [memory_limiter]
+              exporters: [blueprint/otlp_watchdog]
+            traces:
+              receivers: [otlp]
+              processors: [memory_limiter, tail_sampling]
+              exporters: [blueprint/otlp_watchdog]
+
 # Node-level collector. Collects local telemetry and forwards received OTLP signals.
 daemonset:
   rbac:
@@ -3350,7 +4110,7 @@ otel-lgtm:
   image:
     registry: "" # Empty pulls from the image's default registry (Docker Hub for this repository).
     repository: grafana/otel-lgtm
-    tag: 0.41.2
+    tag: 0.42.0
   # Container resource requests/limits and Pod placement.
   resources: {}
   nodeSelector: {}
@@ -3729,7 +4489,7 @@ opentelemetry-kube-stack:
   cleanupJob:
     image:
       repository: registry.k8s.io/kubectl
-      tag: v1.35.11
+      tag: v1.35.12
   opentelemetry-operator:
     fullnameOverride: nktp-operator
     manager:

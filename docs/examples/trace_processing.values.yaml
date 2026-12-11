@@ -1,0 +1,24 @@
+# Enables the trace router and the trace processor, and sends the node
+# collector's traces to the trace router instead of the traces gateway.
+# See docs/guides/configure_trace_processing.md.
+trace_router:
+  enabled: true
+
+trace_processor:
+  enabled: true
+  kubernetes:
+    autoscaler:
+      minReplicas: 2 # Size for normal peak load. Resizes are slow and split traces in flight.
+
+daemonset:
+  otelcol:
+    config:
+      exporters:
+        blueprint/otlp_gateway:
+          signals: [logs, metrics]
+        blueprint/otlp_trace_router:
+          queue_size: 67108864 # 64MiB, as for the gateways.
+      service:
+        pipelines:
+          traces:
+            exporters: [blueprint/otlp_trace_router]

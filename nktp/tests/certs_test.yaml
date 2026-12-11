@@ -226,3 +226,41 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: issues server and client certificates for the trace router and trace processor when enabled
+    set:
+      trace_router.enabled: true
+      trace_processor.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 18
+      - contains:
+          path: spec.dnsNames
+          content: nktp-trace-router-collector-headless
+        documentSelector:
+          path: metadata.name
+          value: nktp-trace-router-server
+      - equal:
+          path: spec.commonName
+          value: nktp-trace-router
+        documentSelector:
+          path: metadata.name
+          value: nktp-trace-router-client
+      - equal:
+          path: spec.secretName
+          value: nktp-trace-processor-server-tls
+        documentSelector:
+          path: metadata.name
+          value: nktp-trace-processor-server
+      - contains:
+          path: spec.dnsNames
+          content: nktp-trace-processor-collector-headless
+        documentSelector:
+          path: metadata.name
+          value: nktp-trace-processor-server
+      - equal:
+          path: spec.commonName
+          value: nktp-trace-processor
+        documentSelector:
+          path: metadata.name
+          value: nktp-trace-processor-client

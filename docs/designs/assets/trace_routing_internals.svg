@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="610" viewBox="0 0 1200 610" role="img" aria-label="Spans of one trace reach different trace routers. Each router sends every span to the trace processor replica that owns its trace ID, so trace A is whole on replica 1 and trace B is whole on replica 0. Each trace processor replica sends kept traces to the traces gateway and, optionally, service graph metrics to the metrics gateway.">
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif} .t{fill:#e6ede8;font-size:16px;font-weight:600} .s{fill:#8b978f;font-size:12.5px} .l{fill:#e6ede8;font-size:13px}</style>
+<defs><marker id="mA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c084fc"/></marker><marker id="mB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2dd4bf"/></marker><marker id="mL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cbd5cf"/></marker><marker id="mM" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8b978f"/></marker></defs>
+<rect width="1200" height="610" rx="20" fill="#0a0d0b"/>
+<rect x="30" y="150" width="150" height="60" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5"/>
+<text class="t" x="105.0" y="185.5" text-anchor="middle">Node Collector</text>
+<rect x="30" y="400" width="150" height="60" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5"/>
+<text class="t" x="105.0" y="435.5" text-anchor="middle">Node Collector</text>
+<rect x="240" y="40" width="230" height="500" rx="14" fill="#0e1410" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="7 6" opacity="0.9"/>
+<text class="t" x="260" y="72" style="fill:#c084fc">Trace router</text>
+<text class="s" x="260" y="91">autoscaled · holds no trace state</text>
+<rect x="590" y="40" width="260" height="500" rx="14" fill="#0e1410" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="7 6" opacity="0.9"/>
+<text class="t" x="610" y="72" style="fill:#c084fc">Trace processor</text>
+<text class="s" x="610" y="91">scales slowly</text>
+<line x1="445" y1="178" x2="615" y2="178" stroke="#34413a" stroke-width="1.2"/>
+<line x1="445" y1="178" x2="615" y2="308" stroke="#34413a" stroke-width="1.2"/>
+<line x1="445" y1="178" x2="615" y2="438" stroke="#34413a" stroke-width="1.2"/>
+<line x1="445" y1="308" x2="615" y2="178" stroke="#34413a" stroke-width="1.2"/>
+<line x1="445" y1="308" x2="615" y2="308" stroke="#34413a" stroke-width="1.2"/>
+<line x1="445" y1="308" x2="615" y2="438" stroke="#34413a" stroke-width="1.2"/>
+<line x1="445" y1="438" x2="615" y2="178" stroke="#34413a" stroke-width="1.2"/>
+<line x1="445" y1="438" x2="615" y2="308" stroke="#34413a" stroke-width="1.2"/>
+<line x1="445" y1="438" x2="615" y2="438" stroke="#34413a" stroke-width="1.2"/>
+<rect x="265" y="150" width="180" height="56" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5"/>
+<text class="t" x="355.0" y="175.0" text-anchor="middle">router</text>
+<text class="s" x="355.0" y="194.0" text-anchor="middle">route by trace ID</text>
+<rect x="615" y="150" width="210" height="56" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5"/>
+<text class="t" x="720.0" y="175.0" text-anchor="middle">replica 0</text>
+<text class="s" x="720.0" y="194.0" text-anchor="middle">service graph · tail sampling</text>
+<rect x="265" y="280" width="180" height="56" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5"/>
+<text class="t" x="355.0" y="305.0" text-anchor="middle">router</text>
+<text class="s" x="355.0" y="324.0" text-anchor="middle">route by trace ID</text>
+<rect x="615" y="280" width="210" height="56" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5"/>
+<text class="t" x="720.0" y="305.0" text-anchor="middle">replica 1</text>
+<text class="s" x="720.0" y="324.0" text-anchor="middle">service graph · tail sampling</text>
+<rect x="265" y="410" width="180" height="56" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5"/>
+<text class="t" x="355.0" y="435.0" text-anchor="middle">router</text>
+<text class="s" x="355.0" y="454.0" text-anchor="middle">route by trace ID</text>
+<rect x="615" y="410" width="210" height="56" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5"/>
+<text class="t" x="720.0" y="435.0" text-anchor="middle">replica 2</text>
+<text class="s" x="720.0" y="454.0" text-anchor="middle">service graph · tail sampling</text>
+<text class="s" x="825" y="270" text-anchor="end" style="fill:#c084fc">gets all of trace A</text>
+<text class="s" x="825" y="140" text-anchor="end" style="fill:#2dd4bf">gets all of trace B</text>
+<line x1="180" y1="172" x2="261" y2="174" stroke="#c084fc" stroke-width="2.2" marker-end="url(#mA)"/>
+<line x1="180" y1="190" x2="261" y2="302" stroke="#2dd4bf" stroke-width="2.2" marker-end="url(#mB)"/>
+<line x1="180" y1="422" x2="261" y2="430" stroke="#c084fc" stroke-width="2.2" marker-end="url(#mA)"/>
+<line x1="180" y1="440" x2="261" y2="446" stroke="#2dd4bf" stroke-width="2.2" marker-end="url(#mB)"/>
+<line x1="445" y1="178" x2="611" y2="300" stroke="#c084fc" stroke-width="2.4" marker-end="url(#mA)"/>
+<line x1="445" y1="431" x2="611" y2="316" stroke="#c084fc" stroke-width="2.4" marker-end="url(#mA)"/>
+<line x1="445" y1="308" x2="611" y2="188" stroke="#2dd4bf" stroke-width="2.4" marker-end="url(#mB)"/>
+<line x1="445" y1="445" x2="611" y2="170" stroke="#2dd4bf" stroke-width="2.4" marker-end="url(#mB)"/>
+<rect x="960" y="218" width="190" height="60" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5"/>
+<text class="t" x="1055.0" y="253.5" text-anchor="middle">Traces gateway</text>
+<rect x="960" y="368" width="190" height="60" rx="10" fill="#131a15" stroke="#3a473f" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text class="t" x="1055.0" y="395.0" text-anchor="middle">Metrics gateway</text>
+<text class="s" x="1055.0" y="414.0" text-anchor="middle">optional</text>
+<line x1="825" y1="170" x2="956" y2="238" stroke="#cbd5cf" stroke-width="1.8" marker-end="url(#mL)"/>
+<line x1="825" y1="188" x2="956" y2="388" stroke="#8b978f" stroke-width="1.4" stroke-dasharray="5 5" marker-end="url(#mM)"/>
+<line x1="825" y1="300" x2="956" y2="248" stroke="#cbd5cf" stroke-width="1.8" marker-end="url(#mL)"/>
+<line x1="825" y1="318" x2="956" y2="398" stroke="#8b978f" stroke-width="1.4" stroke-dasharray="5 5" marker-end="url(#mM)"/>
+<line x1="825" y1="430" x2="956" y2="258" stroke="#cbd5cf" stroke-width="1.8" marker-end="url(#mL)"/>
+<line x1="825" y1="448" x2="956" y2="408" stroke="#8b978f" stroke-width="1.4" stroke-dasharray="5 5" marker-end="url(#mM)"/>
+<text class="l" x="1055" y="204" text-anchor="middle">kept traces</text>
+<text class="s" x="1055" y="448" text-anchor="middle">service graph metrics</text>
+<line x1="240" y1="578" x2="274" y2="578" stroke="#c084fc" stroke-width="2.6"/>
+<text class="s" x="284" y="582">spans of trace A</text>
+<line x1="430" y1="578" x2="464" y2="578" stroke="#2dd4bf" stroke-width="2.6"/>
+<text class="s" x="474" y="582">spans of trace B</text>
+<line x1="620" y1="578" x2="654" y2="578" stroke="#56655c" stroke-width="2.6"/>
+<text class="s" x="664" y="582">other routes, used by other trace IDs</text>
+</svg>

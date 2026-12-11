@@ -1,0 +1,21 @@
+# An exporter blueprint must not receive a signal it does not declare as supported.
+blueprints:
+  exporters:
+    destination:
+      signalsSupported: [metrics]
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          logs:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+receivers:
+  otlp: {}
+exporters:
+  blueprint/destination: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [blueprint/destination]

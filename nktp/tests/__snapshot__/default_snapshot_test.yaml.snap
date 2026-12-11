@@ -41,6 +41,10 @@ matches the snapshot with default values:
           - nktp-gateway-traces-client-tls
           - nktp-gateway-logs-client-tls
           - nktp-gateway-metrics-client-tls
+          - nktp-trace-router-server-tls
+          - nktp-trace-router-client-tls
+          - nktp-trace-processor-server-tls
+          - nktp-trace-processor-client-tls
           - nktp-daemonset-ca-cert
           - nktp-daemonset-ta-server-cert
           - nktp-daemonset-ta-client-cert
@@ -138,6 +142,10 @@ matches the snapshot with default values:
                 - nktp-gateway-traces-client-tls
                 - nktp-gateway-logs-client-tls
                 - nktp-gateway-metrics-client-tls
+                - nktp-trace-router-server-tls
+                - nktp-trace-router-client-tls
+                - nktp-trace-processor-server-tls
+                - nktp-trace-processor-client-tls
                 - nktp-daemonset-ca-cert
                 - nktp-daemonset-ta-server-cert
                 - nktp-daemonset-ta-client-cert

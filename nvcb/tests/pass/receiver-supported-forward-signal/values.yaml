@@ -1,0 +1,21 @@
+# A blueprint can forward a signal it declares as supported.
+blueprints:
+  receivers:
+    source:
+      signalsSupported: [metrics]
+      template: |
+        receivers:
+          otlp: {}
+        pipelines:
+          metrics:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+receivers:
+  blueprint/source: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [blueprint/source]
+      exporters: [debug]

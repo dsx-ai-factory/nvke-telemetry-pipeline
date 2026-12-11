@@ -19,6 +19,10 @@ SPDX-License-Identifier: Apache-2.0
                 {{- $spec := trimPrefix "blueprint/" $id -}}
                 {{- $blueprintType := first (splitList "/" $spec) -}}
                 {{- $definition := get (get $definitions $kind) $blueprintType -}}
+                {{- $signalsSupported := list "metrics" "logs" "traces" -}}
+                {{- if hasKey $definition "signalsSupported" -}}
+                    {{- $signalsSupported = $definition.signalsSupported -}}
+                {{- end -}}
                 {{- $values := get (get $config $kind) $id | default dict -}}
                 {{- $scope := printf "%s/%s" (ternary "exp" "rcv" (eq $kind "exporters")) $spec -}}
                 {{- $_ := set $entries $id (dict
@@ -27,6 +31,7 @@ SPDX-License-Identifier: Apache-2.0
                     "scope" (printf "(%s)" $scope)
                     "forward" (printf "forward/%s" $scope)
                     "template" $definition.template
+                    "signalsSupported" $signalsSupported
                     "values" (deepCopy $values)
                 ) -}}
             {{- end -}}

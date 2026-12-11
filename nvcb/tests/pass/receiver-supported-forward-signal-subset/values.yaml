@@ -1,0 +1,21 @@
+# A receiver blueprint does not have to use every supported signal.
+blueprints:
+  receivers:
+    source:
+      signalsSupported: [logs, metrics, traces]
+      template: |
+        receivers:
+          otlp: {}
+        pipelines:
+          metrics:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+receivers:
+  blueprint/source: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [blueprint/source]
+      exporters: [debug]

@@ -1,0 +1,1 @@
+nvcb: blueprint "blueprint/source/b" pipeline "logs" uses .forward for unsupported signal "logs"

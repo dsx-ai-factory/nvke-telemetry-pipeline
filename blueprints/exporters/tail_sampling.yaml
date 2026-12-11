@@ -1,0 +1,31 @@
+blueprints:
+  exporters:
+    tail_sampling:
+      version: 0.1.0
+      description: |
+        Samples whole traces and sends the kept traces to an OTLP gRPC endpoint.
+        Use it only where all spans of a trace reach the same Collector.
+        Parameters:
+          policies (required): the tail_sampling processor's policies.
+          exporter (required): otlp_grpc exporter settings for the kept traces, passed unchanged.
+          decision_wait (optional): how long to wait for a trace's spans before deciding. Default 30s.
+          num_traces (optional): the number of traces held in memory. The oldest are dropped first.
+          decision_cache (optional): passed to the processor unchanged.
+      template: |
+        processors:
+          tail_sampling:
+            decision_wait: {{ default "30s" .values.decision_wait }}
+            {{- with .values.num_traces }}
+            num_traces: {{ . }}
+            {{- end }}
+            {{- with .values.decision_cache }}
+            decision_cache: {{ toJson . }}
+            {{- end }}
+            policies: {{ required "tail_sampling: policies is required" .values.policies | toJson }}
+        exporters:
+          otlp_grpc: {{ required "tail_sampling: exporter is required" .values.exporter | toJson }}
+        pipelines:
+          traces:
+            receivers: [{{ .forward }}]
+            processors: [tail_sampling]
+            exporters: [otlp_grpc]

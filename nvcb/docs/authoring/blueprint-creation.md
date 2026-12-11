@@ -13,7 +13,18 @@ blueprints:
       ...
 ```
 
-3. Create your blueprint `template`. The blueprint template adheres to Helm templating rules and contains the same [templating functions](https://helm.sh/docs/chart_template_guide/function_list/) that Helm exposes. Similar to a Helm chart, your blueprint template can require specific parameters of any shape (primitive, list, map, object) and you can use the available Helm template functions to validate and default those parameters.
+3. Set `signalsSupported` to the signals your blueprint sends or receives through `.forward`. For receiver blueprints, these are the signals it produces; for exporter blueprints, the signals it accepts. The field is optional and defaults to `[metrics, logs, traces]`.
+
+*The HTTP health blueprint produces only metrics, so it declares `signalsSupported: [metrics]`.*
+
+```yaml
+blueprints:
+  receivers:
+    http_health:
+      signalsSupported: [metrics]
+```
+
+4. Create your blueprint `template`. The blueprint template adheres to Helm templating rules and contains the same [templating functions](https://helm.sh/docs/chart_template_guide/function_list/) that Helm exposes. Similar to a Helm chart, your blueprint template can require specific parameters of any shape (primitive, list, map, object) and you can use the available Helm template functions to validate and default those parameters.
 
 > [!NOTE]
 > If a component's config references another component or pipeline defined in the same blueprint, that reference needs an explicit scope. See [Scope](./scope.md#when-to-append-scope) for when and how to use `{{ .scope }}`.
@@ -24,6 +35,7 @@ blueprints:
 blueprints:
   receivers:
     http_health:
+      signalsSupported: [metrics]
       template: |
         receivers:
           httpcheck:
@@ -42,7 +54,7 @@ blueprints:
         ...
 ```
 
-4. Decide which pipeline(s) your blueprint should forward to and mark the pipeline(s) with `{{ .forward }}`. The generated forward connector will fill in this value upon config expansion.
+5. Decide which pipeline(s) your blueprint should forward to and mark the pipeline(s) with `{{ .forward }}`. The generated forward connector will fill in this value upon config expansion.
 
 *In this continued example, the receiver blueprint sends out to the `metrics` pipeline, thus the `{{ .forward }}` connector set there.*
 
@@ -50,6 +62,7 @@ blueprints:
 blueprints:
   receivers:
     http_health:
+      signalsSupported: [metrics]
       template: |
         receivers:
           httpcheck:
@@ -73,12 +86,13 @@ blueprints:
             exporters: [{{ .forward }}]
 ```
 
-5. Add additional metadata to your blueprint to make it more easily digestible by consumers.
+6. Add additional metadata to your blueprint to make it more easily digestible by consumers.
 
 ```yaml
 blueprints:
   receivers:
     http_health:
+      signalsSupported: [metrics]
       version: 0.1.0
       description: |
         Checks an HTTP endpoint and labels its metrics with service.name.
