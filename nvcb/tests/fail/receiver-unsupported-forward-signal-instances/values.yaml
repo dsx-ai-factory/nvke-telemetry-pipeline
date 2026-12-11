@@ -1,0 +1,24 @@
+# Instance a uses metrics; the error must identify instance b, which uses logs.
+blueprints:
+  receivers:
+    source:
+      signalsSupported: [metrics]
+      template: |
+        receivers:
+          otlp: {}
+        pipelines:
+          {{ .values.signal }}:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+receivers:
+  blueprint/source/a:
+    signal: metrics
+  blueprint/source/b:
+    signal: logs
+exporters:
+  debug: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [blueprint/source/a, blueprint/source/b]
+      exporters: [debug]

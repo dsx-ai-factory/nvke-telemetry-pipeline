@@ -1,0 +1,20 @@
+---
+# Source: test-chart/templates/run.yaml
+connectors:
+  forward/rcv/source: {}
+exporters:
+  debug: {}
+receivers:
+  otlp/(rcv/source): {}
+service:
+  pipelines:
+    profiles:
+      exporters:
+      - debug
+      receivers:
+      - forward/rcv/source
+    profiles/(rcv/source):
+      exporters:
+      - forward/rcv/source
+      receivers:
+      - otlp/(rcv/source)

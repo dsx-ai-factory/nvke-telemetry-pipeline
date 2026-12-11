@@ -5,6 +5,7 @@
 blueprints:
   receivers:
     http_health:
+      signalsSupported: [metrics]
       version: 0.1.0
       description: |
         Checks an HTTP endpoint and labels its metrics with service.name.

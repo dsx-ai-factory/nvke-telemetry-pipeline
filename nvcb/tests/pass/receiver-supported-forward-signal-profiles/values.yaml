@@ -1,0 +1,21 @@
+# A blueprint can use profiles when it declares profiles as supported.
+blueprints:
+  receivers:
+    source:
+      signalsSupported: [profiles]
+      template: |
+        receivers:
+          otlp: {}
+        pipelines:
+          profiles:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+receivers:
+  blueprint/source: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    profiles:
+      receivers: [blueprint/source]
+      exporters: [debug]
