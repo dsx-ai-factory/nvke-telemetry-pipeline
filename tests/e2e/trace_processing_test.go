@@ -47,13 +47,30 @@ func TestTraceProcessing(t *testing.T) {
 	upgraded := false
 
 	// upgrade applies the suite values and any overlays to the shared release,
-	// then waits for every Collector workload to settle.
+	// then waits for every Collector workload to settle. Every upgrade here
+	// changes where node Collectors send traces, and the Operator updates them
+	// after Helm returns, so it also waits for their rollout.
 	upgrade := func(ctx context.Context, c *envconf.Config, overlays ...string) error {
+		nodeCollectors := k.AppsV1().DaemonSets(c.Namespace())
+		before, err := nodeCollectors.Get(ctx, "nktp-daemonset-collector", metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
 		if err := testenv.UpgradeRelease(ctx, overlays...); err != nil {
 			return err
 		}
-		_, err := waitForCollectors(ctx, c)
-		return err
+		if _, err := waitForCollectors(ctx, c); err != nil {
+			return err
+		}
+		return wait.PollUntilContextCancel(ctx, 2*time.Second, true, func(ctx context.Context) (bool, error) {
+			set, err := nodeCollectors.Get(ctx, before.Name, metav1.GetOptions{})
+			if err != nil {
+				return false, nil
+			}
+			status := set.Status
+			return set.Generation > before.Generation && status.ObservedGeneration == set.Generation &&
+				status.UpdatedNumberScheduled == status.DesiredNumberScheduled && status.NumberAvailable == status.DesiredNumberScheduled, nil
+		})
 	}
 
 	// Run sequentially: this test upgrades the shared release and reroutes
@@ -67,23 +84,8 @@ func TestTraceProcessing(t *testing.T) {
 			var err error
 			k, err = kubernetes.NewForConfig(c.Client().RESTConfig())
 			require.NoError(t, err)
-			nodeCollectors := k.AppsV1().DaemonSets(c.Namespace())
-			before, err := nodeCollectors.Get(setupCtx, "nktp-daemonset-collector", metav1.GetOptions{})
-			require.NoError(t, err)
 			upgraded = true
 			require.NoError(t, upgrade(setupCtx, c, testValues), "enabling the trace router and trace processor")
-
-			// The Operator updates the node Collectors after the upgrade returns.
-			// Wait for the ones that send to the trace router.
-			require.NoError(t, wait.PollUntilContextCancel(setupCtx, 2*time.Second, true, func(ctx context.Context) (bool, error) {
-				set, err := nodeCollectors.Get(ctx, before.Name, metav1.GetOptions{})
-				if err != nil {
-					return false, nil
-				}
-				status := set.Status
-				return set.Generation > before.Generation && status.ObservedGeneration == set.Generation &&
-					status.UpdatedNumberScheduled == status.DesiredNumberScheduled && status.NumberAvailable == status.DesiredNumberScheduled, nil
-			}), "waiting for node Collectors that send to the trace router")
 
 			// The autoscaler raises a new trace processor to its minimum.
 			require.NoError(t, wait.PollUntilContextCancel(setupCtx, 2*time.Second, true, func(ctx context.Context) (bool, error) {

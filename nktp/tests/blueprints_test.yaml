@@ -534,6 +534,9 @@ tests:
       - equal:
           path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].blocked_values[0]
           value: '(?i)x-api-secret:\s*\S+'
+      - matchRegex:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].blocked_values[1]
+          pattern: passwd
 
   - it: requires otlp_trace_router's queue_size
     values:

@@ -59,9 +59,10 @@ returns with the same hostname, it gets those IDs back.
 
 ### The router holds no data
 
-The router's exporter has no queue and no retry. The router acknowledges a
-batch only after every destination accepts its spans. If delivery fails, the
-node Collector retries the whole batch through any router.
+The router's exporter has no queue and no retry, for the batch as a whole or
+for any one replica. The router acknowledges a batch only after every
+destination accepts its spans. If delivery fails, the node Collector retries
+the whole batch through any router.
 
 A queue or retry on the router would make a failing trace processor replica
 worse. The router's senders would all wait on that replica, the healthy
@@ -119,7 +120,8 @@ router and the trace processor never hold unredacted spans.
   been evaluated.
 - A failed share fails the whole batch. The exporter cannot retry only the
   share of a batch that failed, so the node Collector sends the whole batch
-  again and healthy replicas receive some spans twice. Tracked upstream in
+  again and healthy replicas receive some spans twice. A call that is
+  repeated this way can be counted twice in a service graph. Tracked upstream in
   [#50437](https://github.com/open-telemetry/opentelemetry-collector-contrib/issues/50437),
   with fixes proposed in
   [#53885](https://github.com/open-telemetry/opentelemetry-collector-contrib/pull/53885)

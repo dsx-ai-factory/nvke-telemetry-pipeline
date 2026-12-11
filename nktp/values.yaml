@@ -2275,7 +2275,7 @@ trace_router:
                 key_file: /etc/nktp/internal-tls/client/tls.key
                 reload_interval: 1h
               retry_on_failure:
-                max_elapsed_time: 30s # Cut short by the sender's request deadline.
+                enabled: false # Replicas are sent to in turn under one deadline, so waiting to retry one would use up the time for the rest.
               sending_queue:
                 enabled: false # Spans queued for one replica would be dropped when it leaves the ring.
       service:

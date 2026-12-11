@@ -18,7 +18,12 @@ repository root, set the release and namespace below, and pass your
 deployment's existing values file before
 [`trace_processing.values.yaml`](../examples/trace_processing.values.yaml).
 Without it, the upgrade resets settings such as your backend endpoints to the
-chart defaults:
+chart defaults.
+
+The example replaces the node Collector's list of traces exporters. If your
+values add other exporters to that list, do not apply the example as it is.
+Copy it into your values and swap only `blueprint/otlp_gateway` for
+`blueprint/otlp_trace_router` in your list.
 
 ```console
 NKTP_RELEASE=nktp
@@ -159,6 +164,7 @@ Use `<workload>.otelcol.config` for Collector configuration and
   [The router holds no data](../designs/trace_routing.md#the-router-holds-no-data).
 - Senders that export straight to the traces gateway bypass both workloads.
   Send them to `nktp-trace-router-collector:4317` instead, with the same
-  mutual TLS as the gateways.
+  mutual TLS as the gateways. A sender that sets `server_name_override` has to
+  change it to `nktp-trace-router-collector`.
 - [`disable_internal_mtls.yaml`](../examples/disable_internal_mtls.yaml) does
   not cover these two workloads.

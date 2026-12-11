@@ -60,7 +60,7 @@ tests:
           value: {enabled: false}
       - equal:
           path: spec.config.exporters.load_balancing.protocol.otlp.retry_on_failure
-          value: {max_elapsed_time: 30s}
+          value: {enabled: false}
       - equal:
           path: spec.config.exporters.load_balancing.protocol.otlp.tls
           value:
