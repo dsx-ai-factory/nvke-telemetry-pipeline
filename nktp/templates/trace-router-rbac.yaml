@@ -1,0 +1,29 @@
+{{- if .Values.trace_router.enabled }}
+{{- $workload := .Values.trace_router.kubernetes | default dict }}
+{{- $account := $workload.serviceAccount | default "nktp-trace-router-collector" }}
+# The load_balancing exporter's k8s resolver watches the EndpointSlices of the
+# trace processor's headless Service to learn the ready replicas to route to.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: nktp-trace-router
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: nktp-trace-router
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: nktp-trace-router
+subjects:
+  - kind: ServiceAccount
+    name: {{ $account }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

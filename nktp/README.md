@@ -295,6 +295,7 @@ helm upgrade "$NKTP_RELEASE" nvidia/nktp --version "$NKTP_VERSION" \
 | --- | --- | --- | --- |
 | Node collector | `daemonset` | DaemonSet | Receives OTLP from workloads on its node, and collects pod logs, the journal, host and audit logs, kubelet and cAdvisor metrics, and scrape targets on its node. |
 | Logs, metrics, and traces gateways | `gateway_logs`, `gateway_metrics`, `gateway_traces` | One StatefulSet each | Export each signal to the backend. |
+| Trace router and trace processor | `trace_router`, `trace_processor` | Deployment and StatefulSet, off by default | Put the spans of each trace on one replica for tail sampling or a service graph, then send to the traces gateway. |
 | Large-target metrics pool | `large_target_metrics` | StatefulSet | Scrapes monitors labeled `nktp.nvidia.io/large-target: "true"`, including the Kubernetes control plane. |
 | Nodeless metrics pool | `nodeless_metrics` | StatefulSet | Scrapes targets that have no node, such as Probes and static ScrapeConfigs. |
 | Cluster event reader | `cluster_events` | StatefulSet | Reads Kubernetes Events, with one elected replica active at a time. |

@@ -206,22 +206,36 @@ so the name must not contain a double quote or a backslash.
 {{- end -}}
 
 {{- define "nktp.tlsServers" -}}
-{{- list
+{{- $servers := list
       (dict "name" "nktp-watchdog-server" "secretName" "nktp-watchdog-server-tls" "serviceName" "nktp-watchdog-collector")
       (dict "name" "nktp-gateway-logs-server" "secretName" "nktp-gateway-logs-server-tls" "serviceName" "nktp-gateway-logs-collector" "headless" true)
       (dict "name" "nktp-gateway-metrics-server" "secretName" "nktp-gateway-metrics-server-tls" "serviceName" "nktp-gateway-metrics-collector" "headless" true)
-      (dict "name" "nktp-gateway-traces-server" "secretName" "nktp-gateway-traces-server-tls" "serviceName" "nktp-gateway-traces-collector" "headless" true) | toJson -}}
+      (dict "name" "nktp-gateway-traces-server" "secretName" "nktp-gateway-traces-server-tls" "serviceName" "nktp-gateway-traces-collector" "headless" true) -}}
+{{- if .Values.trace_router.enabled -}}
+{{- $servers = append $servers (dict "name" "nktp-trace-router-server" "secretName" "nktp-trace-router-server-tls" "serviceName" "nktp-trace-router-collector" "headless" true) -}}
+{{- end -}}
+{{- if .Values.trace_processor.enabled -}}
+{{- $servers = append $servers (dict "name" "nktp-trace-processor-server" "secretName" "nktp-trace-processor-server-tls" "serviceName" "nktp-trace-processor-collector" "headless" true) -}}
+{{- end -}}
+{{- $servers | toJson -}}
 {{- end -}}
 
 {{- define "nktp.tlsClients" -}}
-{{- list
+{{- $clients := list
       (dict "name" "nktp-daemonset-client" "commonName" "nktp-daemonset")
       (dict "name" "nktp-large-target-metrics-client" "commonName" "nktp-large-target-metrics")
       (dict "name" "nktp-nodeless-metrics-client" "commonName" "nktp-nodeless-metrics")
       (dict "name" "nktp-cluster-events-client" "commonName" "nktp-cluster-events")
       (dict "name" "nktp-gateway-traces-client" "commonName" "nktp-gateway-traces")
       (dict "name" "nktp-gateway-logs-client" "commonName" "nktp-gateway-logs")
-      (dict "name" "nktp-gateway-metrics-client" "commonName" "nktp-gateway-metrics") | toJson -}}
+      (dict "name" "nktp-gateway-metrics-client" "commonName" "nktp-gateway-metrics") -}}
+{{- if .Values.trace_router.enabled -}}
+{{- $clients = append $clients (dict "name" "nktp-trace-router-client" "commonName" "nktp-trace-router") -}}
+{{- end -}}
+{{- if .Values.trace_processor.enabled -}}
+{{- $clients = append $clients (dict "name" "nktp-trace-processor-client" "commonName" "nktp-trace-processor") -}}
+{{- end -}}
+{{- $clients | toJson -}}
 {{- end -}}
 
 {{- define "nktp.taCertificates" -}}
@@ -249,6 +263,8 @@ so the name must not contain a double quote or a backslash.
 {{- range include "nktp.tlsClients" . | fromJsonArray -}}
 {{- $secrets = append $secrets (printf "%s-tls" .name) -}}
 {{- end -}}
+{{- /* Named even while the workloads are disabled: disabling them removes their Certificates but leaves the Secrets, and a Secret that outlives the CA is reused when they are enabled again. */ -}}
+{{- $secrets = concat $secrets (list "nktp-trace-router-server-tls" "nktp-trace-router-client-tls" "nktp-trace-processor-server-tls" "nktp-trace-processor-client-tls") | uniq -}}
 {{- end -}}
 {{- $secrets = concat $secrets (include "nktp.taCertificates" . | fromJsonArray) -}}
 {{- /* The Operator subchart renders the webhook Certificate only while the Operator is enabled and admissionWebhooks.create and its certManager are on; the first two default to true upstream. */ -}}

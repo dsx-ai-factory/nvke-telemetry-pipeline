@@ -1,0 +1,59 @@
+suite: trace processing example
+release:
+  namespace: nktp
+templates:
+  - templates/trace-router.yaml
+  - templates/trace-processor.yaml
+  - templates/daemonset.yaml
+tests:
+  - it: sends node collector traces to the trace router with the documented example
+    values:
+      - ../../docs/examples/trace_processing.values.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: nktp-trace-router
+        template: templates/trace-router.yaml
+      - equal:
+          path: metadata.name
+          value: nktp-trace-processor
+        template: templates/trace-processor.yaml
+      - equal:
+          path: spec.config.exporters["otlp_grpc/(exp/otlp_trace_router)"].endpoint
+          value: dns:///nktp-trace-router-collector-headless:4317
+        template: templates/daemonset.yaml
+      - equal:
+          path: spec.config.exporters["otlp_grpc/(exp/otlp_trace_router)"].tls.server_name_override
+          value: nktp-trace-router-collector
+        template: templates/daemonset.yaml
+      - equal:
+          path: spec.config.exporters["otlp_grpc/(exp/otlp_trace_router)"].tls.cert_file
+          value: /etc/nktp/internal-tls/client/tls.crt
+        template: templates/daemonset.yaml
+      # Traces leave the gateway blueprint, and are still redacted on the way out.
+      - notExists:
+          path: spec.config.exporters["otlp_grpc/traces/(exp/otlp_gateway)"]
+        template: templates/daemonset.yaml
+      - equal:
+          path: spec.config.service.pipelines.traces
+          value:
+            receivers: [otlp]
+            processors: [memory_limiter, resource/node]
+            exporters: [forward/exp/otlp_trace_router]
+        template: templates/daemonset.yaml
+      - equal:
+          path: spec.config.service.pipelines["traces/(exp/otlp_trace_router)"]
+          value:
+            receivers: [forward/exp/otlp_trace_router]
+            processors: [redaction/basic_v1/(exp/otlp_trace_router)]
+            exporters: [otlp_grpc/(exp/otlp_trace_router)]
+        template: templates/daemonset.yaml
+      # Logs and metrics still go to their gateways.
+      - equal:
+          path: spec.config.exporters["otlp_grpc/logs/(exp/otlp_gateway)"].endpoint
+          value: dns:///nktp-gateway-logs-collector-headless:4317
+        template: templates/daemonset.yaml
+      - equal:
+          path: spec.config.exporters["otlp_grpc/metrics/(exp/otlp_gateway)"].endpoint
+          value: dns:///nktp-gateway-metrics-collector-headless:4317
+        template: templates/daemonset.yaml

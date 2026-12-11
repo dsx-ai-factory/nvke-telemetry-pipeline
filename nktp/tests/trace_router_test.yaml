@@ -1,0 +1,96 @@
+suite: trace router
+release:
+  namespace: nktp
+templates:
+  - templates/trace-router.yaml
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: runs as a Deployment with a sidecar for its own telemetry
+    set:
+      trace_router.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: nktp-trace-router
+      - equal:
+          path: spec.mode
+          value: deployment
+      - equal:
+          path: spec.initContainers[0].name
+          value: otc-sidecar
+
+  - it: routes spans by trace ID to the ready trace processor replicas
+    set:
+      trace_router.enabled: true
+    asserts:
+      - equal:
+          path: spec.config.service.pipelines
+          value:
+            traces:
+              receivers: [otlp]
+              processors: [memory_limiter]
+              exporters: [load_balancing]
+      - equal:
+          path: spec.config.exporters.load_balancing.routing_key
+          value: traceID
+      - equal:
+          path: spec.config.exporters.load_balancing.resolver
+          value:
+            k8s:
+              service: nktp-trace-processor-collector-headless
+              ports: [4317]
+              return_hostnames: true
+      # The router holds no data: a batch it cannot deliver goes back to the
+      # node collector, which queues and retries. The queue is on upstream unless
+      # disabled, and a queue or retry here holds back healthy replicas' spans
+      # while one replica fails.
+      - equal:
+          path: spec.config.exporters.load_balancing.sending_queue
+          value: {enabled: false}
+      - equal:
+          path: spec.config.exporters.load_balancing.retry_on_failure
+          value: {enabled: false}
+      # A queue per replica would drop its spans when that replica leaves the ring.
+      - equal:
+          path: spec.config.exporters.load_balancing.protocol.otlp.sending_queue
+          value: {enabled: false}
+      - equal:
+          path: spec.config.exporters.load_balancing.protocol.otlp.retry_on_failure
+          value: {max_elapsed_time: 30s}
+      - equal:
+          path: spec.config.exporters.load_balancing.protocol.otlp.tls
+          value:
+            server_name_override: nktp-trace-processor-collector
+            ca_file: /etc/nktp/internal-tls/client/ca.crt
+            cert_file: /etc/nktp/internal-tls/client/tls.crt
+            key_file: /etc/nktp/internal-tls/client/tls.key
+            reload_interval: 1h
+
+  - it: leaves the replica count to the autoscaler, even when replicas is also set
+    set:
+      trace_router.enabled: true
+      trace_router.kubernetes.replicas: 4
+    asserts:
+      # Rendering both makes an upgrade fail, or reset the count in one step,
+      # once the autoscaler has changed it.
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 2
+
+  - it: runs at a fixed size when the autoscaler is removed
+    set:
+      trace_router.enabled: true
+      trace_router.kubernetes.replicas: 4
+      trace_router.kubernetes.autoscaler: null
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 4
+      - notExists:
+          path: spec.autoscaler

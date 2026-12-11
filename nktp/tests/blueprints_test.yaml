@@ -10,6 +10,7 @@ templates:
   - templates/large-target-metrics.yaml
   - templates/nodeless-metrics.yaml
   - templates/cluster-events.yaml
+  - templates/trace-processor.yaml
 tests:
   - it: strips blueprint definitions and expands only declared blueprints in default configurations
     asserts:
@@ -487,3 +488,116 @@ tests:
       - equal:
           path: spec.config.receivers["file_log/(rcv/pod_logs)"].include
           value: [/var/log/pods/*/*/*.log]
+
+  - it: redacts traces sent to the trace router with otlp_gateway's defaults
+    values:
+      - ../../docs/examples/trace_processing.values.yaml
+    template: templates/daemonset.yaml
+    asserts:
+      - equal:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].allow_all_keys
+          value: true
+      - equal:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].redact_all_types
+          value: true
+      - lengthEqual:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].blocked_key_patterns
+          count: 1
+      - lengthEqual:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].blocked_values
+          count: 2
+      - matchRegex:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].blocked_values[0]
+          pattern: Bearer
+      - matchRegex:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].blocked_values[1]
+          pattern: passwd
+
+  - it: merges otlp_trace_router's named redaction patterns with its defaults, in name order
+    values:
+      - ../../docs/examples/trace_processing.values.yaml
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.exporters.blueprint/otlp_trace_router.blocked_key_patterns:
+        credential_keys: '(?i)^secret'
+        session_ids: '(?i)^session[._-]?id'
+      daemonset.otelcol.config.exporters.blueprint/otlp_trace_router.blocked_values:
+        api_headers: '(?i)x-api-secret:\s*\S+'
+        bearer_tokens: null
+    asserts:
+      - equal:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].blocked_key_patterns
+          value: ['(?i)^secret', '(?i)^session[._-]?id']
+      - lengthEqual:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].blocked_values
+          count: 2
+      - equal:
+          path: spec.config.processors["redaction/basic_v1/(exp/otlp_trace_router)"].blocked_values[0]
+          value: '(?i)x-api-secret:\s*\S+'
+
+  - it: requires otlp_trace_router's queue_size
+    values:
+      - ../../docs/examples/trace_processing.values.yaml
+    template: templates/daemonset.yaml
+    set:
+      daemonset.otelcol.config.exporters.blueprint/otlp_trace_router.queue_size: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "otlp_trace_router: queue_size is required"
+
+  - it: runs service_graph beside tail sampling on the trace processor, from unsampled spans
+    template: templates/trace-processor.yaml
+    set:
+      trace_processor.enabled: true
+      trace_processor.otelcol.config.exporters.blueprint/service_graph.exporter.endpoint: dns:///nktp-gateway-metrics-collector-headless:4317
+      trace_processor.otelcol.config.service.pipelines.traces.exporters: [blueprint/service_graph, blueprint/tail_sampling]
+    asserts:
+      - equal:
+          path: spec.config.service.pipelines.traces.exporters
+          value: [forward/exp/service_graph, forward/exp/tail_sampling]
+      - equal:
+          path: spec.config.service.pipelines["traces/(exp/service_graph)"]
+          value:
+            receivers: [forward/exp/service_graph]
+            exporters: [service_graph/(exp/service_graph)]
+      - equal:
+          path: spec.config.service.pipelines["metrics/(exp/service_graph)"]
+          value:
+            receivers: [service_graph/(exp/service_graph)]
+            processors: [resource/(exp/service_graph)]
+            exporters: [otlp_grpc/(exp/service_graph)]
+      # Without a distinct identity, replicas overwrite each other's series.
+      - equal:
+          path: spec.config.processors["resource/(exp/service_graph)"]
+          value:
+            attributes:
+              - key: service.instance.id
+                value: ${env:POD_NAME}
+                action: upsert
+      # Longer than the connector's 2s, which drops calls whose client and
+      # server spans arrive further apart.
+      - equal:
+          path: spec.config.connectors["service_graph/(exp/service_graph)"]
+          value:
+            store:
+              ttl: 10s
+
+  - it: keeps service_graph's connector settings, including a set store.ttl
+    template: templates/trace-processor.yaml
+    set:
+      trace_processor.enabled: true
+      trace_processor.otelcol.config.exporters.blueprint/service_graph.exporter.endpoint: dns:///nktp-gateway-metrics-collector-headless:4317
+      trace_processor.otelcol.config.exporters.blueprint/service_graph.connector:
+        dimensions: [http.method]
+        store:
+          ttl: 30s
+          max_items: 5000
+      trace_processor.otelcol.config.service.pipelines.traces.exporters: [blueprint/service_graph, blueprint/tail_sampling]
+    asserts:
+      - equal:
+          path: spec.config.connectors["service_graph/(exp/service_graph)"]
+          value:
+            dimensions: [http.method]
+            store:
+              ttl: 30s
+              max_items: 5000

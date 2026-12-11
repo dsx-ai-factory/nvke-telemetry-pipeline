@@ -47,6 +47,8 @@ flowchart LR
 | [Nodeless metrics pool](../components/nodeless_metrics.md) | `nodeless_metrics` | StatefulSet, 2 replicas | Scrape targets without a node, such as Probes and static ScrapeConfigs | Metrics gateway |
 | [Cluster event reader](../components/cluster_events.md) | `cluster_events` | StatefulSet, 2 replicas, one elected reader | Kubernetes Events | Logs gateway |
 | [Logs, metrics, and traces gateways](../components/gateways.md) | `gateway_logs`, `gateway_metrics`, `gateway_traces` | One StatefulSet each, 2 to 128 replicas | OTLP over gRPC with mTLS | Backend |
+| [Trace router](../components/trace_processing.md) | `trace_router` | Deployment, 2 to 128 replicas, off by default | Traces from node collectors, when they are pointed at it | Trace processor |
+| [Trace processor](../components/trace_processing.md) | `trace_processor` | StatefulSet, 2 to 16 replicas, scales slowly, off by default | Traces from the trace router | Traces gateway |
 | [Watchdog](../components/watchdog.md) | `watchdog` | StatefulSet, 2 to 16 replicas | Self-telemetry from NKTP components | Backend |
 
 Each Collector's configuration names the next hop explicitly. For example, the

@@ -1,0 +1,53 @@
+suite: trace router RBAC
+release:
+  namespace: nktp
+templates:
+  - templates/trace-router-rbac.yaml
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: grants the router EndpointSlice reads in the release namespace only
+    set:
+      trace_router.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [discovery.k8s.io]
+              resources: [endpointslices]
+              verbs: [get, list, watch]
+        documentSelector:
+          path: kind
+          value: Role
+      - equal:
+          path: metadata.namespace
+          value: nktp
+        documentSelector:
+          path: kind
+          value: Role
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: nktp-trace-router-collector
+              namespace: nktp
+        documentSelector:
+          path: kind
+          value: RoleBinding
+
+  - it: binds the grant to an overridden router service account
+    set:
+      trace_router.enabled: true
+      trace_router.kubernetes.serviceAccount: custom-router
+    asserts:
+      - equal:
+          path: subjects[0].name
+          value: custom-router
+        documentSelector:
+          path: kind
+          value: RoleBinding
