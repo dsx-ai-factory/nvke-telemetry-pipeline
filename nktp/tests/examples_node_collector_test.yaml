@@ -25,12 +25,12 @@ tests:
             receivers: [host_metrics]
             processors: [memory_limiter, resource/node]
             exporters: [forward/exp/otlp_gateway]
-      # Adding the process pipeline must preserve the existing scrape pipeline.
+      # Adding the process pipeline must preserve the default metrics pipeline.
       - equal:
           path: spec.config.service.pipelines.metrics
           value:
             receivers: [prometheus, forward/rcv/kubelet_metrics, otlp]
-            processors: [memory_limiter, resource/node]
+            processors: [memory_limiter, resource/node, k8s_attributes]
             exporters: [forward/exp/otlp_gateway]
       - equal:
           path: spec.securityContext
