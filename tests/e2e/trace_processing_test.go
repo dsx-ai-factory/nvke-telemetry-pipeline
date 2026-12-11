@@ -19,6 +19,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/e2e-framework/klient/wait/conditions"
@@ -46,13 +48,22 @@ func TestTraceProcessing(t *testing.T) {
 	var collector *corev1.Pod
 	upgraded := false
 
-	// upgrade applies the suite values and any overlays to the shared release,
-	// then waits for every Collector workload to settle. Every upgrade here
-	// changes where node Collectors send traces, and the Operator updates them
-	// after Helm returns, so it also waits for their rollout.
+	// upgrade applies the suite values and overlays, then waits for the node
+	// Collectors' rollout, which the Operator starts after Helm returns.
 	upgrade := func(ctx context.Context, c *envconf.Config, overlays ...string) error {
 		nodeCollectors := k.AppsV1().DaemonSets(c.Namespace())
 		before, err := nodeCollectors.Get(ctx, "nktp-daemonset-collector", metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		// The Collector resource's generation changes only if its spec did.
+		resourceGeneration := func() (int64, error) {
+			resource := &unstructured.Unstructured{}
+			resource.SetGroupVersionKind(schema.GroupVersionKind{Group: "opentelemetry.io", Version: "v1beta1", Kind: "OpenTelemetryCollector"})
+			err := c.Client().Resources(c.Namespace()).Get(ctx, "nktp-daemonset", c.Namespace(), resource)
+			return resource.GetGeneration(), err
+		}
+		specBefore, err := resourceGeneration()
 		if err != nil {
 			return err
 		}
@@ -60,6 +71,10 @@ func TestTraceProcessing(t *testing.T) {
 			return err
 		}
 		if _, err := waitForCollectors(ctx, c); err != nil {
+			return err
+		}
+		specAfter, err := resourceGeneration()
+		if err != nil || specAfter == specBefore {
 			return err
 		}
 		return wait.PollUntilContextCancel(ctx, 2*time.Second, true, func(ctx context.Context) (bool, error) {
