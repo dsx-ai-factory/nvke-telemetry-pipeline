@@ -38,7 +38,7 @@ tests:
           path: spec.config.service.pipelines.traces
           value:
             receivers: [otlp]
-            processors: [memory_limiter, resource/node]
+            processors: [memory_limiter, resource/node, k8s_attributes]
             exporters: [forward/exp/otlp_trace_router]
         template: templates/daemonset.yaml
       - equal:
