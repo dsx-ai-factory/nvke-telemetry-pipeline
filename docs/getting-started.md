@@ -7,8 +7,9 @@ readiness, viewing telemetry, and connecting a backend. The
 
 ## Install
 
-Review the chart's [prerequisites](../nktp/README.md#prerequisites), then follow
-its [installation instructions](../nktp/README.md#install).
+Review the chart's [prerequisites](../nktp/README.md#prerequisites). Follow the
+[Quickstart](../README.md#quickstart) to install the published chart, or the
+[checkout instructions](../nktp/README.md#install) to install from source.
 To configure a backend or cluster name during installation, put the values
 from the sections below in your overrides file.
 
