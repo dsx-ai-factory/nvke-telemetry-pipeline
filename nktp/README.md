@@ -329,6 +329,12 @@ receiver's `otelcol.config`.
   `nktp-daemonset-collector.<namespace>:4317` over gRPC or
   `http://nktp-daemonset-collector.<namespace>:4318` over HTTP. If no local
   Collector is ready, traffic fails rather than reaching another node.
+  The node Collector enriches OTLP signals, pod logs, and scraped metrics with
+  Kubernetes metadata when it can match a local pod. It uses `k8s.pod.uid` when
+  present and the OTLP connection's source IP when the UID is absent. OTLP and
+  scraped metrics share the `metrics` pipeline under
+  `daemonset.otelcol.config.service.pipelines`. Helm replaces processor lists,
+  so include `k8s_attributes` in a custom list to keep enrichment.
 - **Prometheus metrics:** create a `ServiceMonitor` or `PodMonitor`. It can live
   in any namespace and needs no NKTP-specific label. If a NetworkPolicy guards
   the metrics port, admit the release namespace. If a monitor references a

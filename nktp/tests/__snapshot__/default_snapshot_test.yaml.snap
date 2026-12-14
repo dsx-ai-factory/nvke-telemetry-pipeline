@@ -875,6 +875,33 @@ matches the snapshot with default values:
         name: nktp-daemonset-collector
         namespace: NAMESPACE
   31: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: nktp-daemonset-k8s-attributes-NAMESPACE
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - pods
+        verbs:
+          - get
+          - list
+          - watch
+  32: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: nktp-daemonset-k8s-attributes-NAMESPACE
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: nktp-daemonset-k8s-attributes-NAMESPACE
+    subjects:
+      - kind: ServiceAccount
+        name: nktp-daemonset-collector
+        namespace: NAMESPACE
+  33: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:
@@ -883,6 +910,8 @@ matches the snapshot with default values:
       name: nktp-daemonset
       namespace: NAMESPACE
     spec:
+      args:
+        feature-gates: +processor.k8sattributes.ShareProcessorBetweenPipelines
       config:
         connectors:
           forward/exp/otlp_gateway: {}
@@ -983,6 +1012,30 @@ matches the snapshot with default values:
           health_check:
             endpoint: 0.0.0.0:13133
         processors:
+          k8s_attributes:
+            extract:
+              metadata:
+                - k8s.namespace.name
+                - k8s.pod.name
+                - k8s.pod.uid
+                - k8s.deployment.name
+                - k8s.statefulset.name
+                - k8s.daemonset.name
+                - k8s.job.name
+                - k8s.cronjob.name
+                - k8s.replicaset.name
+                - k8s.container.name
+                - container.id
+                - container.image.name
+                - container.image.tags
+            filter:
+              node_from_env_var: NODE_NAME
+            pod_association:
+              - sources:
+                  - from: resource_attribute
+                    name: k8s.pod.uid
+              - sources:
+                  - from: connection
           memory_limiter:
             check_interval: 500ms
             limit_percentage: 80
@@ -1265,6 +1318,7 @@ matches the snapshot with default values:
               processors:
                 - memory_limiter
                 - resource/node
+                - k8s_attributes
               receivers:
                 - forward/rcv/pod_logs
                 - forward/rcv/host_logs
@@ -1307,6 +1361,7 @@ matches the snapshot with default values:
               processors:
                 - memory_limiter
                 - resource/node
+                - k8s_attributes
                 - redaction/basic_v1
               receivers:
                 - forward/rcv/nktp_component_logs
@@ -1316,6 +1371,7 @@ matches the snapshot with default values:
               processors:
                 - memory_limiter
                 - resource/node
+                - k8s_attributes
               receivers:
                 - prometheus
                 - forward/rcv/kubelet_metrics
@@ -1338,6 +1394,7 @@ matches the snapshot with default values:
               processors:
                 - memory_limiter
                 - resource/node
+                - k8s_attributes
               receivers:
                 - otlp
             traces/(exp/otlp_gateway):
@@ -1637,13 +1694,13 @@ matches the snapshot with default values:
             path: /var/lib/nktp/log-checkpoints
             type: DirectoryOrCreate
           name: log-checkpoints
-  32: |
+  34: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
       name: nktp-dependency-inventory
       namespace: NAMESPACE
-  33: |
+  35: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -1687,7 +1744,7 @@ matches the snapshot with default values:
           - scrapeconfigs
         verbs:
           - list
-  34: |
+  36: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -1700,7 +1757,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-dependency-inventory
         namespace: NAMESPACE
-  35: |
+  37: |
     apiVersion: v1
     data:
       collector.yaml: |
@@ -2006,7 +2063,7 @@ matches the snapshot with default values:
     metadata:
       name: nktp-dependency-inventory
       namespace: NAMESPACE
-  36: |
+  38: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -2065,7 +2122,7 @@ matches the snapshot with default values:
             - configMap:
                 name: nktp-dependency-inventory
               name: config
-  37: |
+  39: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:
@@ -2317,7 +2374,7 @@ matches the snapshot with default values:
               - key: ca.crt
                 path: ca.crt
             secretName: nktp-gateway-logs-client-tls
-  38: |
+  40: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:
@@ -2569,7 +2626,7 @@ matches the snapshot with default values:
               - key: ca.crt
                 path: ca.crt
             secretName: nktp-gateway-metrics-client-tls
-  39: |
+  41: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:
@@ -2821,7 +2878,7 @@ matches the snapshot with default values:
               - key: ca.crt
                 path: ca.crt
             secretName: nktp-gateway-traces-client-tls
-  40: |
+  42: |
     apiVersion: monitoring.coreos.com/v1
     kind: PodMonitor
     metadata:
@@ -2842,7 +2899,7 @@ matches the snapshot with default values:
           app.kubernetes.io/component: kube-state-metrics
           app.kubernetes.io/instance: RELEASE-NAME
           app.kubernetes.io/name: nktp-ksm-cluster
-  41: |
+  43: |
     apiVersion: monitoring.coreos.com/v1
     kind: PodMonitor
     metadata:
@@ -2863,7 +2920,7 @@ matches the snapshot with default values:
           app.kubernetes.io/component: kube-state-metrics
           app.kubernetes.io/instance: RELEASE-NAME
           app.kubernetes.io/name: nktp-ksm-configuration
-  42: |
+  44: |
     apiVersion: monitoring.coreos.com/v1
     kind: PodMonitor
     metadata:
@@ -2884,7 +2941,7 @@ matches the snapshot with default values:
           app.kubernetes.io/component: kube-state-metrics
           app.kubernetes.io/instance: RELEASE-NAME
           app.kubernetes.io/name: nktp-ksm-networking
-  43: |
+  45: |
     apiVersion: monitoring.coreos.com/v1
     kind: PodMonitor
     metadata:
@@ -2904,7 +2961,7 @@ matches the snapshot with default values:
           app.kubernetes.io/component: kube-state-metrics
           app.kubernetes.io/instance: RELEASE-NAME
           app.kubernetes.io/name: nktp-ksm-pods
-  44: |
+  46: |
     apiVersion: monitoring.coreos.com/v1
     kind: PodMonitor
     metadata:
@@ -2925,7 +2982,7 @@ matches the snapshot with default values:
           app.kubernetes.io/component: kube-state-metrics
           app.kubernetes.io/instance: RELEASE-NAME
           app.kubernetes.io/name: nktp-ksm-storage
-  45: |
+  47: |
     apiVersion: monitoring.coreos.com/v1
     kind: PodMonitor
     metadata:
@@ -2946,7 +3003,7 @@ matches the snapshot with default values:
           app.kubernetes.io/component: kube-state-metrics
           app.kubernetes.io/instance: RELEASE-NAME
           app.kubernetes.io/name: nktp-ksm-unscheduled-pods
-  46: |
+  48: |
     apiVersion: monitoring.coreos.com/v1
     kind: PodMonitor
     metadata:
@@ -2967,7 +3024,7 @@ matches the snapshot with default values:
           app.kubernetes.io/component: kube-state-metrics
           app.kubernetes.io/instance: RELEASE-NAME
           app.kubernetes.io/name: nktp-ksm-workloads
-  47: |
+  49: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -2977,7 +3034,7 @@ matches the snapshot with default values:
         app.kubernetes.io/name: nktp-ksm-cluster
       name: nktp-ksm-cluster
       namespace: NAMESPACE
-  48: |
+  50: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -3019,7 +3076,7 @@ matches the snapshot with default values:
         verbs:
           - list
           - watch
-  49: |
+  51: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -3036,7 +3093,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-ksm-cluster
         namespace: NAMESPACE
-  50: |
+  52: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -3061,7 +3118,7 @@ matches the snapshot with default values:
         verbs:
           - list
           - watch
-  51: |
+  53: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -3078,7 +3135,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-ksm-cluster
         namespace: NAMESPACE
-  52: |
+  54: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -3088,7 +3145,7 @@ matches the snapshot with default values:
         app.kubernetes.io/name: nktp-ksm-configuration
       name: nktp-ksm-configuration
       namespace: NAMESPACE
-  53: |
+  55: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -3105,7 +3162,7 @@ matches the snapshot with default values:
         verbs:
           - list
           - watch
-  54: |
+  56: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -3122,7 +3179,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-ksm-configuration
         namespace: NAMESPACE
-  55: |
+  57: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -3132,7 +3189,7 @@ matches the snapshot with default values:
         app.kubernetes.io/name: nktp-ksm-networking
       name: nktp-ksm-networking
       namespace: NAMESPACE
-  56: |
+  58: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -3164,7 +3221,7 @@ matches the snapshot with default values:
         verbs:
           - list
           - watch
-  57: |
+  59: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -3181,7 +3238,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-ksm-networking
         namespace: NAMESPACE
-  58: |
+  60: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -3191,7 +3248,7 @@ matches the snapshot with default values:
         app.kubernetes.io/name: nktp-ksm-pods
       name: nktp-ksm-pods
       namespace: NAMESPACE
-  59: |
+  61: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -3208,7 +3265,7 @@ matches the snapshot with default values:
         verbs:
           - list
           - watch
-  60: |
+  62: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -3225,7 +3282,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-ksm-pods
         namespace: NAMESPACE
-  61: |
+  63: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -3235,7 +3292,7 @@ matches the snapshot with default values:
         app.kubernetes.io/name: nktp-ksm-storage
       name: nktp-ksm-storage
       namespace: NAMESPACE
-  62: |
+  64: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -3259,7 +3316,7 @@ matches the snapshot with default values:
         verbs:
           - list
           - watch
-  63: |
+  65: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -3276,7 +3333,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-ksm-storage
         namespace: NAMESPACE
-  64: |
+  66: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -3293,7 +3350,7 @@ matches the snapshot with default values:
         verbs:
           - list
           - watch
-  65: |
+  67: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -3310,7 +3367,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-ksm-storage
         namespace: NAMESPACE
-  66: |
+  68: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -3320,7 +3377,7 @@ matches the snapshot with default values:
         app.kubernetes.io/name: nktp-ksm-unscheduled-pods
       name: nktp-ksm-unscheduled-pods
       namespace: NAMESPACE
-  67: |
+  69: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -3337,7 +3394,7 @@ matches the snapshot with default values:
         verbs:
           - list
           - watch
-  68: |
+  70: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -3354,7 +3411,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-ksm-unscheduled-pods
         namespace: NAMESPACE
-  69: |
+  71: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -3364,7 +3421,7 @@ matches the snapshot with default values:
         app.kubernetes.io/name: nktp-ksm-workloads
       name: nktp-ksm-workloads
       namespace: NAMESPACE
-  70: |
+  72: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -3413,7 +3470,7 @@ matches the snapshot with default values:
         verbs:
           - list
           - watch
-  71: |
+  73: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -3430,7 +3487,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-ksm-workloads
         namespace: NAMESPACE
-  72: |
+  74: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -3506,7 +3563,7 @@ matches the snapshot with default values:
             seccompProfile:
               type: RuntimeDefault
           serviceAccountName: nktp-ksm-cluster
-  73: |
+  75: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -3582,7 +3639,7 @@ matches the snapshot with default values:
             seccompProfile:
               type: RuntimeDefault
           serviceAccountName: nktp-ksm-configuration
-  74: |
+  76: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -3658,7 +3715,7 @@ matches the snapshot with default values:
             seccompProfile:
               type: RuntimeDefault
           serviceAccountName: nktp-ksm-networking
-  75: |
+  77: |
     apiVersion: apps/v1
     kind: DaemonSet
     metadata:
@@ -3737,7 +3794,7 @@ matches the snapshot with default values:
           serviceAccountName: nktp-ksm-pods
           tolerations:
             - operator: Exists
-  76: |
+  78: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -3813,7 +3870,7 @@ matches the snapshot with default values:
             seccompProfile:
               type: RuntimeDefault
           serviceAccountName: nktp-ksm-storage
-  77: |
+  79: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -3890,7 +3947,7 @@ matches the snapshot with default values:
             seccompProfile:
               type: RuntimeDefault
           serviceAccountName: nktp-ksm-unscheduled-pods
-  78: |
+  80: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -3966,7 +4023,7 @@ matches the snapshot with default values:
             seccompProfile:
               type: RuntimeDefault
           serviceAccountName: nktp-ksm-workloads
-  79: |
+  81: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -4003,7 +4060,7 @@ matches the snapshot with default values:
           - get
           - list
           - watch
-  80: |
+  82: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -4016,7 +4073,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-large-target-metrics-targetallocator
         namespace: NAMESPACE
-  81: |
+  83: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -4026,7 +4083,7 @@ matches the snapshot with default values:
           - /metrics
         verbs:
           - get
-  82: |
+  84: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -4039,7 +4096,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-large-target-metrics-collector
         namespace: NAMESPACE
-  83: |
+  85: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:
@@ -4347,7 +4404,7 @@ matches the snapshot with default values:
               - key: ca.crt
                 path: ca.crt
             secretName: nktp-large-target-metrics-client-tls
-  84: |
+  86: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -4361,7 +4418,7 @@ matches the snapshot with default values:
         nktp.nvidia.io/release-namespace: NAMESPACE
       name: RELEASE-NAME-ns-labels-7518b1b9
       namespace: NAMESPACE
-  85: |
+  87: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -4384,7 +4441,7 @@ matches the snapshot with default values:
         verbs:
           - get
           - patch
-  86: |
+  88: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -4405,7 +4462,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: RELEASE-NAME-ns-labels-7518b1b9
         namespace: NAMESPACE
-  87: |
+  89: |
     apiVersion: batch/v1
     kind: Job
     metadata:
@@ -4469,7 +4526,7 @@ matches the snapshot with default values:
           volumes:
             - emptyDir: {}
               name: tmp
-  88: |
+  90: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -4514,7 +4571,7 @@ matches the snapshot with default values:
           - get
           - list
           - watch
-  89: |
+  91: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -4527,7 +4584,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-nodeless-metrics-targetallocator
         namespace: NAMESPACE
-  90: |
+  92: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:
@@ -4832,7 +4889,7 @@ matches the snapshot with default values:
               - key: ca.crt
                 path: ca.crt
             secretName: nktp-nodeless-metrics-client-tls
-  91: |
+  93: |
     apiVersion: v1
     data:
       nktp.yaml: |
@@ -4850,7 +4907,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-provider
       namespace: NAMESPACE
-  92: |
+  94: |
     apiVersion: v1
     data:
       nktp-cluster-events.json: |
@@ -5427,7 +5484,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-cluster-events
       namespace: NAMESPACE
-  93: |
+  95: |
     apiVersion: v1
     data:
       nktp-daemonset.json: |
@@ -6178,7 +6235,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-daemonset
       namespace: NAMESPACE
-  94: |
+  96: |
     apiVersion: v1
     data:
       nktp-dependencies.json: |
@@ -7482,7 +7539,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-dependencies
       namespace: NAMESPACE
-  95: |
+  97: |
     apiVersion: v1
     data:
       nktp-gateway-logs.json: |
@@ -7990,7 +8047,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-gateway-logs
       namespace: NAMESPACE
-  96: |
+  98: |
     apiVersion: v1
     data:
       nktp-gateway-metrics.json: |
@@ -8498,7 +8555,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-gateway-metrics
       namespace: NAMESPACE
-  97: |
+  99: |
     apiVersion: v1
     data:
       nktp-gateway-traces.json: |
@@ -9006,7 +9063,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-gateway-traces
       namespace: NAMESPACE
-  98: |
+  100: |
     apiVersion: v1
     data:
       nktp-health.json: |
@@ -13468,7 +13525,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-health
       namespace: NAMESPACE
-  99: |
+  101: |
     apiVersion: v1
     data:
       nktp-large-target-metrics.json: |
@@ -15086,7 +15143,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-large-target-metrics
       namespace: NAMESPACE
-  100: |
+  102: |
     apiVersion: v1
     data:
       nktp-nodeless-metrics.json: |
@@ -15919,7 +15976,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-nodeless-metrics
       namespace: NAMESPACE
-  101: |
+  103: |
     apiVersion: v1
     data:
       nktp-operator.json: |
@@ -16040,7 +16097,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-operator
       namespace: NAMESPACE
-  102: |
+  104: |
     apiVersion: v1
     data:
       nktp-watchdog.json: |
@@ -16696,7 +16753,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-watchdog
       namespace: NAMESPACE
-  103: |
+  105: |
     apiVersion: v1
     data:
       otel-lgtm-health.json: |
@@ -16761,7 +16818,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-otel-lgtm-health
       namespace: NAMESPACE
-  104: |
+  106: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -16787,7 +16844,7 @@ matches the snapshot with default values:
           targetPort: 4318
       selector:
         app: lgtm
-  105: |
+  107: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -16888,7 +16945,7 @@ matches the snapshot with default values:
               name: p8s-storage
             - emptyDir: {}
               name: pyroscope-storage
-  106: |
+  108: |
     apiVersion: scheduling.k8s.io/v1
     description: Prioritizes NKTP telemetry below Kubernetes system-critical Pods.
     globalDefault: false
@@ -16897,7 +16954,7 @@ matches the snapshot with default values:
       name: nktp-telemetry-critical
     preemptionPolicy: PreemptLowerPriority
     value: 1000000000
-  107: |
+  109: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -16910,7 +16967,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-watchdog-collector
         namespace: NAMESPACE
-  108: |
+  110: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: Role
     metadata:
@@ -16934,7 +16991,7 @@ matches the snapshot with default values:
           - get
           - list
           - watch
-  109: |
+  111: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: RoleBinding
     metadata:
@@ -16948,7 +17005,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-watchdog-targetallocator
         namespace: NAMESPACE
-  110: |
+  112: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:
