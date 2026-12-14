@@ -54,6 +54,8 @@ SPDX-License-Identifier: Apache-2.0
                     {{- $errors = append $errors (printf "nvcb: blueprint %q must be a map" $id) -}}
                 {{- else if not (kindIs "string" $blueprint.template) -}}
                     {{- $errors = append $errors (printf "nvcb: blueprint %q must provide a template string" $id) -}}
+                {{- else if and (hasKey $blueprint "optional") (not (kindIs "bool" $blueprint.optional)) -}}
+                    {{- $errors = append $errors (printf "nvcb: blueprint %q optional must be a boolean" $id) -}}
                 {{- end -}}
             {{- end -}}
         {{- end -}}
@@ -189,8 +191,17 @@ SPDX-License-Identifier: Apache-2.0
                 {{- if hasKey $config $kind -}}
                     {{- $components = get $config $kind -}}
                 {{- end -}}
-                {{- if kindIs "map" $components -}}
-                    {{- if not (hasKey $components $reference) -}}
+                {{- if and (kindIs "map" $components) (not (hasKey $components $reference)) -}}
+                    {{- $blueprintKindMap := dict -}}
+                    {{- if kindIs "map" $config.blueprints -}}
+                        {{- $blueprintKindMap = get $config.blueprints $kind -}}
+                    {{- end -}}
+                    {{- $parts := splitn "/" 2 (trimPrefix "blueprint/" $reference) -}}
+                    {{- $definition := dict -}}
+                    {{- if and (kindIs "map" $blueprintKindMap) (ne $parts._0 "") (or (eq (len $parts) 1) (ne $parts._1 "")) -}}
+                        {{- $definition = get $blueprintKindMap $parts._0 -}}
+                    {{- end -}}
+                    {{- if not (and (kindIs "map" $definition) (eq $definition.optional true)) -}}
                         {{- $errors = append $errors (printf "nvcb: pipeline %q references undeclared %s blueprint %q" $pipelineID (trimSuffix "s" $kind) $reference) -}}
                     {{- end -}}
                 {{- end -}}

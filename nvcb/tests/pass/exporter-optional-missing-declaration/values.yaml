@@ -1,0 +1,22 @@
+# An optional exporter blueprint omitted from exporters is skipped and removed from pipelines.
+blueprints:
+  exporters:
+    my_exporter:
+      optional: true
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          metrics:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+
+receivers:
+  filelog: {}
+exporters:
+  otlp: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [filelog]
+      exporters: [otlp, blueprint/my_exporter]

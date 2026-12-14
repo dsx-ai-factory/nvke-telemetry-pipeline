@@ -1,0 +1,34 @@
+# A disabled optional receiver blueprint is removed from every pipeline that references it.
+blueprints:
+  receivers:
+    my_receiver:
+      optional: true
+      template: |
+        {{- if .values.enabled -}}
+        receivers:
+          otlp: {}
+        pipelines:
+          metrics:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+          logs:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+        {{- end -}}
+
+receivers:
+  prometheus: {}
+  filelog: {}
+  blueprint/my_receiver:
+    enabled: false
+exporters:
+  otlp/primary: {}
+  otlp/secondary: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus, blueprint/my_receiver]
+      exporters: [otlp/primary, otlp/secondary]
+    logs:
+      receivers: [filelog, blueprint/my_receiver]
+      exporters: [otlp/primary, otlp/secondary]

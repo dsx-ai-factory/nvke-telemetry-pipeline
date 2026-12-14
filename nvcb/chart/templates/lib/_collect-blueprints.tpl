@@ -23,7 +23,13 @@ SPDX-License-Identifier: Apache-2.0
                 {{- if hasKey $definition "signalsSupported" -}}
                     {{- $signalsSupported = $definition.signalsSupported -}}
                 {{- end -}}
-                {{- $values := get (get $config $kind) $id | default dict -}}
+                {{- $optional := eq $definition.optional true -}}
+                {{- $values := index (get $config $kind | default dict) $id -}}
+                {{- if kindIs "map" $values -}}
+                    {{- $values = deepCopy $values -}}
+                {{- else if not $optional -}}
+                    {{- $values = dict -}}
+                {{- end -}}
                 {{- $scope := printf "%s/%s" (ternary "exp" "rcv" (eq $kind "exporters")) $spec -}}
                 {{- $_ := set $entries $id (dict
                     "id" $id
@@ -31,8 +37,9 @@ SPDX-License-Identifier: Apache-2.0
                     "scope" (printf "(%s)" $scope)
                     "forward" (printf "forward/%s" $scope)
                     "template" $definition.template
+                    "optional" $optional
                     "signalsSupported" $signalsSupported
-                    "values" (deepCopy $values)
+                    "values" $values
                 ) -}}
             {{- end -}}
         {{- end -}}

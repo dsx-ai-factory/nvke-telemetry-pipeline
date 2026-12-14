@@ -1,0 +1,25 @@
+# A non-optional blueprint whose template renders empty is rejected.
+blueprints:
+  receivers:
+    my_receiver:
+      template: |
+        {{- if .values.enabled -}}
+        receivers:
+          otlp: {}
+        pipelines:
+          metrics:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+        {{- end -}}
+
+receivers:
+  blueprint/my_receiver:
+    enabled: false
+  filelog: {}
+exporters:
+  otlp: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [filelog, blueprint/my_receiver]
+      exporters: [otlp]

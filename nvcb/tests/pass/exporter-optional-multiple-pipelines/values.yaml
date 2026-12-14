@@ -1,0 +1,33 @@
+# A disabled optional exporter blueprint is removed from every pipeline that references it.
+blueprints:
+  exporters:
+    my_exporter:
+      optional: true
+      template: |
+        {{- if .values.enabled -}}
+        exporters:
+          debug: {}
+        pipelines:
+          metrics:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+          logs:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+        {{- end -}}
+
+receivers:
+  prometheus: {}
+  filelog: {}
+exporters:
+  otlp: {}
+  blueprint/my_exporter:
+    enabled: false
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus, filelog]
+      exporters: [otlp, blueprint/my_exporter]
+    logs:
+      receivers: [filelog]
+      exporters: [otlp, blueprint/my_exporter]

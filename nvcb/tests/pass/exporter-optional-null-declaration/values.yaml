@@ -1,0 +1,23 @@
+# An optional exporter blueprint declared as null is skipped and removed from pipelines.
+blueprints:
+  exporters:
+    my_exporter:
+      optional: true
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          metrics:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+
+receivers:
+  filelog: {}
+exporters:
+  blueprint/my_exporter: null
+  otlp: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [filelog]
+      exporters: [otlp, blueprint/my_exporter]

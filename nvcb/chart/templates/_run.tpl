@@ -17,9 +17,15 @@ SPDX-License-Identifier: Apache-2.0
     {{- if or $blueprints.receivers $blueprints.exporters -}}
         {{- range $entries := $blueprints -}}
             {{- range $blueprint := $entries -}}
-                {{- include "nvcb.lib.render" $blueprint -}}
-                {{- include "nvcb.lib.validateBlueprint" $blueprint -}}
-                {{- include "nvcb.lib.scope" $blueprint -}}
+                {{- if not (and $blueprint.optional (kindIs "invalid" $blueprint.values)) -}}
+                    {{- include "nvcb.lib.render" $blueprint -}}
+                    {{- if $blueprint.fragment -}}
+                        {{- include "nvcb.lib.validateBlueprint" $blueprint -}}
+                        {{- include "nvcb.lib.scope" $blueprint -}}
+                    {{- else if not $blueprint.optional -}}
+                        {{- fail (printf "nvcb: blueprint %q rendered empty" $blueprint.id) -}}
+                    {{- end -}}
+                {{- end -}}
                 {{- include "nvcb.lib.merge" (dict "config" $config "blueprint" $blueprint) -}}
             {{- end -}}
         {{- end -}}

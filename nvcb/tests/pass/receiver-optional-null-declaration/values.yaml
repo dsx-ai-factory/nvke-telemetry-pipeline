@@ -1,0 +1,23 @@
+# An optional receiver blueprint declared as null is skipped and removed from pipelines.
+blueprints:
+  receivers:
+    my_receiver:
+      optional: true
+      template: |
+        receivers:
+          otlp: {}
+        pipelines:
+          metrics:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+
+receivers:
+  blueprint/my_receiver: null
+  filelog: {}
+exporters:
+  otlp: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [filelog, blueprint/my_receiver]
+      exporters: [otlp]

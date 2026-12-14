@@ -1,0 +1,26 @@
+# An optional exporter blueprint whose template renders empty is removed from pipelines.
+blueprints:
+  exporters:
+    my_exporter:
+      optional: true
+      template: |
+        {{- if .values.enabled -}}
+        exporters:
+          debug: {}
+        pipelines:
+          metrics:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+        {{- end -}}
+
+receivers:
+  filelog: {}
+exporters:
+  blueprint/my_exporter:
+    enabled: false
+  otlp: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [filelog]
+      exporters: [otlp, blueprint/my_exporter]

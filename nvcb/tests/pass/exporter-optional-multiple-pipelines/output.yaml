@@ -1,0 +1,20 @@
+---
+# Source: test-chart/templates/run.yaml
+exporters:
+  otlp: {}
+receivers:
+  filelog: {}
+  prometheus: {}
+service:
+  pipelines:
+    logs:
+      exporters:
+      - otlp
+      receivers:
+      - filelog
+    metrics:
+      exporters:
+      - otlp
+      receivers:
+      - prometheus
+      - filelog
