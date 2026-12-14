@@ -39,12 +39,15 @@ blueprints:
       version: 1.0.0
       description: <what it does, and its parameters>
       signalsSupported: [metrics, logs, traces] # optional
+      optional: false # optional
       template: |
         <Collector configuration>
 ```
 
 `signalsSupported` defaults to `[metrics, logs, traces]` when omitted. A blueprint
-can forward to any subset of its supported signals.
+can forward to any subset of its supported signals. `optional` defaults to `false`;
+when `true`, a `null`/omitted declaration or an empty template render removes the
+blueprint's references from pipelines instead of failing.
 
 Pass blueprint files to NKTP as values files. How you do that depends on how you
 deploy NKTP:

@@ -102,3 +102,31 @@ blueprints:
           interval (optional): the check interval, defaults to 30s.
     ...
 ```
+
+## Optional blueprints
+
+Set `optional: true` on a blueprint definition to let consumers omit it without editing pipeline lists (defaults to `false`). When a blueprint is `optional: true`, NVCB removes all references to it from user pipelines if either:
+
+- Its declaration under `receivers` or `exporters` is `null` or omitted (as happens when a Helm overlay sets a key to `null`).
+- Its template renders empty (for example, gated behind `{{- if .values.enabled -}}`).
+
+```yaml
+blueprints:
+  receivers:
+    http_health:
+      optional: true
+      signalsSupported: [metrics]
+      template: |
+        {{- if .values.enabled -}}
+        receivers:
+          httpcheck:
+            ...
+        pipelines:
+          metrics:
+            receivers: [httpcheck]
+            exporters: [{{ .forward }}]
+        {{- end -}}
+```
+
+When `optional` is `false` (the default), rendering an empty template or omitting a referenced declaration is an error.
+
