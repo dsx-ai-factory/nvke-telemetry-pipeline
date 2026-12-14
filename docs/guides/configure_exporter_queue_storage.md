@@ -1,6 +1,6 @@
 # Configure exporter queue storage
 
-This guide covers two ways to store the watchdog's and gateways' exporter
+This guide covers two ways to store the NKTP watchdog's and gateways' exporter
 queues:
 
 - **With persistent storage (default):** keep queued telemetry on a PersistentVolume

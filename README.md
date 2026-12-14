@@ -44,7 +44,7 @@ The NVKE Telemetry Pipeline builds on the OpenTelemetry Operator and fills those
 - **A collector on every node** for logs, host metrics, and telemetry pushed by workloads.
 - **A shared pool for large cluster-wide scrape targets**, such as kube-state-metrics and the control plane, so they don't overload node collectors.
 - **A separate gateway for each signal**, which buffers to disk and retries, so a backend outage doesn't become a gap in your data.
-- **A watchdog that reports the pipeline's own health** independently, so you can still diagnose the pipeline when it's failing.
+- **The NKTP watchdog that reports the pipeline's own health** independently, so you can still diagnose the pipeline when it's failing.
 
 The defaults already reflect scaling tradeoffs that operators would otherwise have to work through themselves. Every collector configuration is still standard OpenTelemetry YAML that you can customize fully.
 

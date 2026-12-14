@@ -1,4 +1,12 @@
-# Watchdog
+# NKTP watchdog
+
+The NKTP watchdog is an OpenTelemetry Collector that carries the pipeline's own
+telemetry independently of the signal gateways, so you can still diagnose the
+pipeline when it is failing.
+
+The NKTP watchdog is a Collector, not an alert. It is unrelated to
+kube-prometheus-stack's always-firing `Watchdog` alert, which checks that the
+alerting path works, or to Watchdog features in other monitoring products.
 
 The watchdog receives internal metrics, logs and traces from NKTP collectors over
 OTLP/gRPC with mTLS at `nktp-watchdog-collector:4317` in the Helm release namespace.

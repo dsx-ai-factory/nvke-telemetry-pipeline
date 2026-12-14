@@ -19,7 +19,8 @@ allocator's selected monitors reference files in the Collector container. See
 [Restrict monitor file access](../guides/restrict_monitor_file_access.md).
 
 Setting `large_target_metrics.kubernetes.targetAllocator.enabled` to `false`
-will cause Helm rendering to fail. Target Allocator telemetry is sent to watchdog.
+will cause Helm rendering to fail. Target Allocator telemetry is sent to the
+NKTP watchdog.
 The allocator has its own security contexts and resource budget under
 `large_target_metrics.kubernetes.targetAllocator`. Size its resources for the
 discovered Kubernetes objects and targets.

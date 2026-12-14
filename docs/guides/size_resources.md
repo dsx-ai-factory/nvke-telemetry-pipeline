@@ -5,9 +5,9 @@ Use one sizing file from the same release as the chart:
 - [xlarge](../examples/sizing-xlarge.values.yaml) matches the chart defaults.
 - [small](../examples/sizing-small.values.yaml) lowers CPU requests and halves the covered Collectors' queue sizes.
 
-Each file covers gateways, watchdog, node and large-target collectors, cluster
-events, their Target Allocators and KSM. Sidecars and the nodeless collector and
-allocator keep chart defaults.
+Each file covers gateways, the NKTP watchdog, node and large-target collectors,
+cluster events, their Target Allocators and KSM. Sidecars and the nodeless
+collector and allocator keep chart defaults.
 Neither requires the other. Without a sizing file, the chart uses `xlarge` sizing.
 
 First follow the [installation setup](../../nktp/README.md#install) to register

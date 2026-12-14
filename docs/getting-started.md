@@ -83,7 +83,7 @@ for the dashboards that are included by default.
 ## Set a backend
 
 Everything leaves the cluster through five Collectors: the three gateways, one
-per signal, the watchdog, which carries the other Collectors' own telemetry,
+per signal, the NKTP watchdog, which carries the other Collectors' own telemetry,
 and the watchdog's [sidecar](architecture/self_telemetry.md), which carries the
 watchdog's own telemetry. Point all of them at your backend and turn off the
 default LGTM backend. The default exporters use OTLP/gRPC. Check which protocol

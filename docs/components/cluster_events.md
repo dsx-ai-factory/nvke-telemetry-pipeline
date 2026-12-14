@@ -2,7 +2,8 @@
 
 The cluster event reader sends Kubernetes Event logs to the logs gateway. Two
 replicas share one watch through leader election. Its own metrics, logs and
-traces go through its [sidecar](../architecture/self_telemetry.md) to watchdog.
+traces go through its [sidecar](../architecture/self_telemetry.md) to the NKTP
+watchdog.
 
 All Event logs receive the NKTP resource attribute
 `nvidia.telemetry.class: k8s.event`, identifying their category independently of

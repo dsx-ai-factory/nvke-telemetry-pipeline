@@ -95,7 +95,7 @@ The Collector's own metrics now name this receiver
 
 **ACTION REQUIRED:** The node Collector now reads NKTP's Operator and Target
 Allocator logs through `receivers.blueprint/nktp_component_logs` and sends them
-to watchdog through `logs/nktp`, instead of `logs/targetallocator` and
+to the NKTP watchdog through `logs/nktp`, instead of `logs/targetallocator` and
 `logs/operator`. The records are unchanged. Before upgrading:
 
 - Move overrides of those two pipelines to `logs/nktp`. In receiver lists you

@@ -11,7 +11,7 @@ either feature. Both are off by default.
 
 They sit between the node collectors and the traces gateway, which is
 unchanged. Each sends its own metrics, logs and traces through its
-[sidecar](../architecture/self_telemetry.md) to watchdog.
+[sidecar](../architecture/self_telemetry.md) to the NKTP watchdog.
 
 You do not need them to see complete traces in a backend. A backend joins
 spans by trace ID however they arrive.

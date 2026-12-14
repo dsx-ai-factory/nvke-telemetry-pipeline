@@ -39,7 +39,8 @@ The chart can grant cluster-wide access to Secrets and CA ConfigMaps through
 `targetAllocatorClusterSecretAccess`; see [Monitor credentials](#monitor-credentials).
 
 Setting `nodeless_metrics.kubernetes.targetAllocator.enabled` to `false`
-will cause Helm rendering to fail. Target Allocator telemetry is sent to watchdog.
+will cause Helm rendering to fail. Target Allocator telemetry is sent to the
+NKTP watchdog.
 The allocator has its own security contexts and resource budget under
 `nodeless_metrics.kubernetes.targetAllocator`, and read access to Ingresses for
 Probes that discover them.
