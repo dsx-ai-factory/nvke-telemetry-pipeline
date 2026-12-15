@@ -164,10 +164,13 @@ that Collector.
 ## Use pipeline signals in a template
 
 Templates receive `.signalsUsed`, an alphabetically sorted list of unique signals
-from the pipelines that reference that blueprint instance. For example,
-`metrics/a`, `metrics/b`, and `logs` produce `[logs, metrics]`. Receiver and
-exporter instances have separate signal lists, even when their IDs match. Each
-used signal must be listed in the blueprint's `signalsSupported`.
+from the pipelines under `service.pipelines` that reference that blueprint
+instance (the signal prefix before `/`). 
+
+For example, if a blueprint is referenced in a pipelines `metrics` and `logs`, then `.signalsUsed` becomes `[logs, metrics]`. 
+
+> [!IMPORTANT]
+> Each used signal must be listed in the blueprint's `signalsSupported`
 
 A blueprint can use this list to create one internal pipeline per signal:
 
@@ -191,11 +194,6 @@ blueprints:
 Use `$.forward` inside the loop because `range` changes `.` to the current
 signal. Each instance still expands once and shares its forward connector
 across referencing pipelines.
-
-Existing templates and user parameters, including `.values.signals`, remain
-unchanged. NVCB checks that used signals and forwarded signals are in
-`signalsSupported`; the Collector checks whether components are compatible with
-those signals.
 
 ## Check the result
 
