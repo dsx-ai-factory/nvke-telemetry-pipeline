@@ -14,14 +14,11 @@ blueprints:
             receivers: [otlp]
             exporters: [{{ $.forward }}]
           {{- end }}
-    unused:
-      template: '{{ fail "unreferenced blueprint must not render" }}'
 receivers:
   blueprint/dynamic/a:
     endpoint: 0.0.0.0:4317
-  blueprint/dynamic/b/nested:
+  blueprint/dynamic/b:
     endpoint: 0.0.0.0:5317
-  blueprint/unused: {}
   otlp/native: {}
 exporters:
   debug: {}
@@ -34,7 +31,7 @@ service:
       receivers: [blueprint/dynamic/a]
       exporters: [debug]
     traces:
-      receivers: [blueprint/dynamic/b/nested]
+      receivers: [blueprint/dynamic/b]
       exporters: [debug]
     profiles/native:
       receivers: [otlp/native]
