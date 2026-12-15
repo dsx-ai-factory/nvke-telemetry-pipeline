@@ -1,0 +1,86 @@
+# Adds an instance of each blueprint with non-default parameters to the node
+# Collector, so TestCollectorConfigValidation validates what each blueprint
+# renders beyond the chart defaults, including otlp_backend, which the defaults
+# do not use. nktp_component_logs takes only storage, which the defaults set.
+
+daemonset:
+  otelcol:
+    config:
+      receivers:
+        blueprint/host_logs/parameters:
+          storage: file_storage/log-checkpoints
+          sources:
+            journald:
+              directory: /var/log/journal
+            auditd: null
+            kube-api-audit:
+              include: [/hostfs/var/log/kube-apiserver/audit.log]
+        blueprint/pod_logs/parameters:
+          storage: file_storage/log-checkpoints
+          include: [/var/log/pods/*/*/*.log]
+          exclude:
+            nktp_operator: null
+            system_pods: /var/log/pods/kube-system_*/*/*.log
+          operators:
+            - type: json_parser
+              if: body matches "^\\{"
+        blueprint/kubelet_metrics/parameters:
+          jobs:
+            kubelet-probes: null
+            kubelet-resource: /metrics/resource
+          metric_relabel_configs:
+            kubelet:
+              go_runtime:
+                source_labels: [__name__]
+                action: drop
+                regex: go_.*
+            kubelet-cadvisor:
+              spec: null
+          scrape_interval: 60s
+          scrape_timeout: 20s
+          tls_config:
+            insecure_skip_verify: false
+            server_name: kubelet
+      exporters:
+        blueprint/otlp_backend/logs:
+          endpoint: backend.example.com:4317
+          signal: logs
+          headers:
+            authorization: "Bearer ${env:BACKEND_TOKEN:-validation}"
+          tls:
+            insecure: true
+          retry_on_failure:
+            enabled: true
+            max_elapsed_time: 60s
+          sending_queue:
+            enabled: true
+            num_consumers: 4
+            queue_size: 1000
+        blueprint/otlp_backend/metrics:
+          endpoint: backend.example.com:4317
+          signal: metrics
+        blueprint/otlp_gateway/parameters:
+          queue_size: 1048576
+          signals: [logs]
+          num_consumers: 8
+          tls:
+            insecure: true
+          blocked_key_patterns:
+            api_key_header: '(?i)^x-api-key$'
+          blocked_values:
+            bearer_tokens: null
+        blueprint/otlp_watchdog/parameters:
+          queue_size: 1048576
+          signals: [metrics]
+          tls:
+            insecure: true
+      service:
+        pipelines:
+          logs/blueprint-parameters:
+            receivers: [blueprint/host_logs/parameters, blueprint/pod_logs/parameters]
+            processors: [memory_limiter]
+            exporters: [blueprint/otlp_backend/logs, blueprint/otlp_gateway/parameters]
+          metrics/blueprint-parameters:
+            receivers: [blueprint/kubelet_metrics/parameters]
+            processors: [memory_limiter]
+            exporters: [blueprint/otlp_backend/metrics, blueprint/otlp_watchdog/parameters]

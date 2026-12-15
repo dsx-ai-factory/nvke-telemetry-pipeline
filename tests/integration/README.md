@@ -30,7 +30,8 @@ helm dependency build nktp --skip-refresh
 go -C tests test -tags integration -count=1 -v ./integration
 ```
 
-The telemetry redaction tests run the chart's Collector in Docker. They skip
+The telemetry redaction and Collector configuration validation tests run the
+chart's Collector in Docker. They skip
 when Docker or the Collector image is unavailable. To include them, start
 Docker and pull the image that `otelcol_image` names in `nktp/values.yaml`
 before running the tests. This needs `yq`:
