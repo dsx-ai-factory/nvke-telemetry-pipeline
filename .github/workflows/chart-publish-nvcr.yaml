@@ -56,8 +56,14 @@ jobs:
           case "${GITHUB_REF}" in
             "refs/tags/${CHART}/v"*)
               version="${GITHUB_REF#"refs/tags/${CHART}/v"}"
-              if [[ "${version}" != "${chart_version}" ]]; then
-                echo "::error::Release tag version must match ${chart_path}/Chart.yaml (${chart_version})"
+              # NKTP can tag an RC and the final release on the same commit.
+              # Keep the full tag version for packaging and publication.
+              base_version="${version}"
+              if [[ "${CHART}" == nktp && "${version}" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-rc\.[1-9][0-9]*$ ]]; then
+                base_version="${BASH_REMATCH[1]}"
+              fi
+              if [[ "${chart_version}" != "${version}" && "${chart_version}" != "${base_version}" ]]; then
+                echo "::error::Release tag version ${version} does not match ${chart_path}/Chart.yaml (${chart_version})"
                 exit 1
               fi
               ;;
