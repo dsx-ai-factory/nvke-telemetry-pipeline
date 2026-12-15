@@ -12,3 +12,6 @@ them.
 2. Run `task blueprints` from the repository root.
 3. Commit the file and `nktp/values.yaml` together. `task blueprints:check`
    fails when they differ.
+4. When adding a blueprint or a parameter, use it in
+   `tests/integration/testdata/blueprint_parameters.values.yaml`, so the
+   integration tests validate the configuration it renders.

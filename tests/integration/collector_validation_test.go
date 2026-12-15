@@ -30,8 +30,9 @@ import (
 )
 
 // TestCollectorConfigValidation runs otelcol validate on every Collector and
-// sidecar configuration the chart renders, with the default values and with
-// each example under docs/examples. Validation builds every pipeline, so each
+// sidecar configuration the chart renders, with the default values, with each
+// example under docs/examples, and with each overlay under testdata, which
+// exercise blueprint parameters. Validation builds every pipeline, so each
 // configuration runs in a container that reproduces what its Pod provides:
 // the environment variables, the host filesystem root as an empty path, the
 // service account token, and the Operator's target allocator rewrite. Configurations
@@ -52,27 +53,29 @@ func TestCollectorConfigValidation(t *testing.T) {
 	}
 }
 
-// chartValidationRuns renders the chart with the default values and each
-// example, and returns one run for each distinct configuration, named after
+// chartValidationRuns renders the chart with the default values, each example,
+// and each test overlay, and returns one run for each distinct configuration, named after
 // the value set that first rendered it.
 func chartValidationRuns(t *testing.T) []validationRun {
 	t.Helper()
 	examples, err := filepath.Glob("../../docs/examples/*.yaml")
 	require.NoError(t, err)
-	valueSets := map[string][]string{"default": nil}
-	for _, path := range examples {
-		valueSets[strings.TrimSuffix(strings.TrimSuffix(filepath.Base(path), ".yaml"), ".values")] = []string{"-f", path}
+	overlays, err := filepath.Glob("testdata/*.yaml")
+	require.NoError(t, err)
+	type valueSet struct{ name, path string }
+	valueSets := []valueSet{{name: "default"}}
+	for _, path := range append(examples, overlays...) {
+		valueSets = append(valueSets, valueSet{strings.TrimSuffix(strings.TrimSuffix(filepath.Base(path), ".yaml"), ".values"), path})
 	}
-	names := make([]string, 0, len(valueSets))
-	for name := range valueSets {
-		names = append(names, name)
-	}
-	sort.Strings(names)
 
 	var runs []validationRun
 	seen := map[string]bool{}
-	for _, name := range names {
-		args := append([]string{"template", "nktp", "../../nktp", "--namespace", "nktp"}, valueSets[name]...)
+	for _, set := range valueSets {
+		name := set.name
+		args := []string{"template", "nktp", "../../nktp", "--namespace", "nktp"}
+		if set.path != "" {
+			args = append(args, "-f", set.path)
+		}
 		for _, collector := range renderedCollectors(t, command(t, "helm", args...)) {
 			for _, run := range validationRuns(t, collector) {
 				if !seen[run.image] {
