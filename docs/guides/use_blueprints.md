@@ -163,37 +163,11 @@ that Collector.
 
 ## Use pipeline signals in a template
 
-Templates receive `.signalsUsed`, an alphabetically sorted list of unique signals
-from the pipelines under `service.pipelines` that reference that blueprint
-instance (the signal prefix before `/`). 
-
-For example, if a blueprint is referenced in a pipelines `metrics` and `logs`, then `.signalsUsed` becomes `[logs, metrics]`. 
-
-> [!IMPORTANT]
-> Each used signal must be listed in the blueprint's `signalsSupported`
-
-A blueprint can use this list to create one internal pipeline per signal:
-
-```yaml
-blueprints:
-  exporters:
-    debug_signals:
-      version: 1.0.0
-      description: Export each referenced signal to the debug exporter.
-      template: |
-        exporters:
-          debug: {}
-        pipelines:
-          {{- range .signalsUsed }}
-          {{ . }}:
-            receivers: [{{ $.forward }}]
-            exporters: [debug]
-          {{- end }}
-```
-
-Use `$.forward` inside the loop because `range` changes `.` to the current
-signal. Each instance still expands once and shares its forward connector
-across referencing pipelines.
+Blueprint templates receive `.signalsUsed`, the sorted unique signals from the
+`service.pipelines` entries referencing that instance, validated against
+`signalsSupported`. See [NVCB Signals](../../nvcb/docs/authoring/signals.md)
+for details and the
+[multi-signal OTLP example](../../nvcb/docs/examples/multi-signal-otlp.yaml).
 
 ## Check the result
 

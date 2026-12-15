@@ -17,25 +17,17 @@ NVCB checks both usage and output against `signalsSupported`:
 1. **Before rendering:** every signal in `.signalsUsed` must be in `signalsSupported`.
 2. **After rendering:** every internal pipeline that uses `.forward` must have a signal in `signalsSupported`.
 
-## Example
+## Usage
 
 ```yaml
-blueprints:
-  exporters:
-    multi_signal_otlp:
-      signalsSupported: [metrics, logs, traces]
-      template: |
-        exporters:
-          otlp_grpc:
-            endpoint: {{ .values.endpoint | required "endpoint is required" | quote }}
-        pipelines:
-          {{- range .signalsUsed }}
-          {{ . }}:
-            receivers: [{{ $.forward }}]
-            exporters: [otlp_grpc]
-          {{- end }}
+pipelines:
+  {{- range .signalsUsed }}
+  {{ . }}:
+    receivers: [{{ $.forward }}]
+    exporters: [otlp_grpc]
+  {{- end }}
 ```
 
 Use `$.forward` inside `range` because `range` rebinds `.` to the current signal.
 
-For a complete config, see the [multi-signal OTLP example](../examples/multi-signal-otlp.yaml).
+See the [multi-signal OTLP example](../examples/multi-signal-otlp.yaml) for a complete blueprint and Collector config.
