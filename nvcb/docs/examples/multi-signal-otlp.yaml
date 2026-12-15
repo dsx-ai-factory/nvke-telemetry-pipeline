@@ -1,0 +1,47 @@
+# Exports whichever signals reference the blueprint over OTLP/gRPC with batching.
+# Only creates internal pipelines for the signals used in service.pipelines.
+# Render this NVCB input with nvcb.run for a Collector with otlp, batch,
+# otlp_grpc, and forward.
+blueprints:
+  exporters:
+    multi_signal_otlp:
+      signalsSupported: [metrics, logs, traces]
+      version: 0.1.0
+      description: |
+        Batches and exports referenced signals over OTLP/gRPC.
+        Parameters:
+          endpoint (required): the OTLP/gRPC backend host:port.
+      template: |
+        processors:
+          batch: {}
+
+        exporters:
+          otlp_grpc:
+            endpoint: {{ .values.endpoint | required "multi_signal_otlp: endpoint is required" | quote }}
+
+        pipelines:
+          {{- range .signalsUsed }}
+          {{ . }}:
+            receivers: [{{ $.forward }}]
+            processors: [batch]
+            exporters: [otlp_grpc]
+          {{- end }}
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+
+exporters:
+  blueprint/multi_signal_otlp/primary:
+    endpoint: telemetry.example.com:4317
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [blueprint/multi_signal_otlp/primary]
+    logs:
+      receivers: [otlp]
+      exporters: [blueprint/multi_signal_otlp/primary]
