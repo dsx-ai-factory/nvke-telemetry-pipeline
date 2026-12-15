@@ -1,4 +1,4 @@
-# Instance a uses metrics; the error must identify instance b, which uses logs.
+# An unsupported signal error must identify the specific blueprint instance that used it.
 blueprints:
   exporters:
     destination:
