@@ -20,7 +20,7 @@ The default **NKTP Health** dashboard shows workload readiness, pipeline faults,
 queues and telemetry flow. It includes component detail, diagnostic logs,
 internal traces and links to the component dashboards. Workload readiness uses
 kube-state-metrics through the metrics gateway. Collector and Target Allocator
-self metrics use watchdog and do not require the metrics gateway. Target
+self metrics use the NKTP watchdog and do not require the metrics gateway. Target
 Allocator counts stay separate for each replica. Disabling LGTM removes its dashboards. Target Allocator metrics
 continue to flow to the backend configured in watchdog.
 

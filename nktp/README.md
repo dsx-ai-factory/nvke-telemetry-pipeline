@@ -5,9 +5,8 @@ NVKE Telemetry Pipeline (NKTP) runs OpenTelemetry Collectors on a Kubernetes clu
 The chart deploys a pipeline that collects a cluster's metrics, logs and traces
 and exports them over OTLP: a Collector on every node, a scrape pool for large
 metrics endpoints, a scrape pool for targets without a node, a Kubernetes Event
-reader, one gateway per signal, and a
-watchdog for the pipeline's own telemetry. The bundled OpenTelemetry Operator
-manages the Collectors.
+reader, one gateway per signal, and the NKTP watchdog for the pipeline's own
+telemetry. The bundled OpenTelemetry Operator manages the Collectors.
 
 This README covers installing, configuring, and developing the chart. The NKTP
 documentation, linked at the [end of this README](#more-information), covers

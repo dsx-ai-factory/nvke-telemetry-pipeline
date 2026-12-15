@@ -70,7 +70,7 @@ The chart creates a ClusterRole and ClusterRoleBinding granting:
 - ConfigMaps: `get` across all namespaces, for CA references.
 
 The grant applies to the node, large-target, and nodeless Target Allocators with
-monitor discovery enabled. It excludes watchdog, which does not discover
+monitor discovery enabled. It excludes the NKTP watchdog, which does not discover
 monitors. Existing `<component>.kubernetes.targetAllocator.serviceAccount`
 overrides are honored, including externally provided accounts. Collector
 ServiceAccounts receive no additional permissions.

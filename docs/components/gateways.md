@@ -3,7 +3,7 @@
 NKTP runs one gateway per signal. Each gateway accepts OTLP over gRPC with mTLS
 at its Service in the Helm release namespace, forwards what it receives to LGTM
 by default, and sends its own metrics, logs and traces through its
-[sidecar](../architecture/self_telemetry.md) to watchdog.
+[sidecar](../architecture/self_telemetry.md) to the NKTP watchdog.
 
 | Gateway | Values key | Default gRPC endpoint |
 | --- | --- | --- |

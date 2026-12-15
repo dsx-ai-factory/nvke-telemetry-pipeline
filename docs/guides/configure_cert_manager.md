@@ -20,7 +20,7 @@ The rest of this guide is optional and covers the defaults and alternatives:
 The installation sections below configure certificates for three separate uses:
 
 - **Internal mTLS:** protects telemetry sent from Collectors to gateways and
-  watchdog. The cluster event reader, DaemonSet, and large-target metrics
+  the NKTP watchdog. The cluster event reader, DaemonSet, and large-target metrics
   Collectors use client certificates; gateways use server certificates for
   incoming telemetry and client certificates for sidecar-to-watchdog traffic.
   Watchdog uses a server certificate.

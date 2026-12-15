@@ -152,8 +152,9 @@ nodeless metrics pool.
 [metrics-server](https://github.com/kubernetes-sigs/metrics-server) serves the Kubernetes
 resource metrics API (`metrics.k8s.io`), which `kubectl top` and Horizontal Pod Autoscalers
 read. It is what drives horizontal autoscaling of the three signal gateways, the
-large-target metrics pool, and the watchdog: every workload with an `autoscaler` block
-scales on CPU and memory utilization, which the HPA controller can only read from this API.
+large-target metrics pool, and the NKTP watchdog: every workload with an
+`autoscaler` block scales on CPU and memory utilization, which the HPA controller
+can only read from this API.
 
 NKTP does **not** install it by default, because many clusters already get it from a
 managed control plane or a cluster add-on, and a second copy conflicts over the
