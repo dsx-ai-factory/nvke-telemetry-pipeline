@@ -6,9 +6,9 @@ SPDX-License-Identifier: Apache-2.0
 {{/* render renders a template using the user-defined values and defaults and assigns it to the passed in blueprint object */}}
 {{- define "nvcb.lib.render" -}}
     {{- $blueprint := . -}}
-    {{- $context := dict "values" $blueprint.values "scope" $blueprint.scope "forward" $blueprint.forward "signals" $blueprint.signals -}}
+    {{- $context := dict "values" $blueprint.values "scope" $blueprint.scope "forward" $blueprint.forward "signalsUsed" $blueprint.signalsUsed -}}
     {{/* The named define/tpl wrapper adds the blueprint ID to execution errors;
-         rebinding $ and dot restricts the body to values, scope, forward, and signals. */}}
+         rebinding $ and dot restricts the body to values, scope, forward, and signalsUsed. */}}
     {{- $bodyTemplate := printf "{{- $ := .context -}}{{- with $ -}}%s{{- end -}}" $blueprint.template -}}
     {{- $templateName := printf "nvcb: %s" $blueprint.id -}}
     {{- $template := printf "{{- define %q -}}{{- tpl .body . -}}{{- end -}}{{- template %q . -}}" $templateName $templateName -}}

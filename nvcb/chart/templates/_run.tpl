@@ -17,6 +17,7 @@ SPDX-License-Identifier: Apache-2.0
     {{- if or $blueprints.receivers $blueprints.exporters -}}
         {{- range $entries := $blueprints -}}
             {{- range $blueprint := $entries -}}
+                {{- include "nvcb.lib.validateBlueprint.signals" $blueprint -}}
                 {{- include "nvcb.lib.render" $blueprint -}}
                 {{- include "nvcb.lib.validateBlueprint" $blueprint -}}
                 {{- include "nvcb.lib.scope" $blueprint -}}

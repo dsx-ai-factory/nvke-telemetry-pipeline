@@ -19,7 +19,7 @@ SPDX-License-Identifier: Apache-2.0
                 {{- end -}}
                 {{- if hasKey $entries $id -}}
                     {{- $blueprint := get $entries $id -}}
-                    {{- $_ := set $blueprint "signals" (append $blueprint.signals $signal | uniq | sortAlpha) -}}
+                    {{- $_ := set $blueprint "signalsUsed" (append $blueprint.signalsUsed $signal | uniq | sortAlpha) -}}
                     {{- continue -}}
                 {{- end -}}
                 {{- $spec := trimPrefix "blueprint/" $id -}}
@@ -39,7 +39,7 @@ SPDX-License-Identifier: Apache-2.0
                     "template" $definition.template
                     "signalsSupported" $signalsSupported
                     "values" (deepCopy $values)
-                    "signals" (list $signal)
+                    "signalsUsed" (list $signal)
                 ) -}}
             {{- end -}}
         {{- end -}}

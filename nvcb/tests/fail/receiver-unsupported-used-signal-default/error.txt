@@ -1,0 +1,1 @@
+nvcb: receiver blueprint "blueprint/source" does not support signal "profiles"

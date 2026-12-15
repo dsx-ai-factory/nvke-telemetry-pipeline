@@ -6,7 +6,7 @@ blueprints:
         exporters:
           debug: {}
         pipelines:
-          {{- range .signals }}
+          {{- range .signalsUsed }}
           {{ . }}:
             receivers: [{{ $.forward }}]
             exporters: [debug]

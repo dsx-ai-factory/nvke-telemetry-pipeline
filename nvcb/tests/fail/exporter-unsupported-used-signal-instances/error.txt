@@ -1,0 +1,1 @@
+nvcb: exporter blueprint "blueprint/destination/b" does not support signal "logs"

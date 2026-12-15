@@ -1,0 +1,15 @@
+# When signalsSupported is omitted, it defaults to [metrics, logs, traces].
+# Validation runs before rendering so the template never receives an unsupported signal.
+blueprints:
+  receivers:
+    source:
+      template: '{{ fail "unsupported signal must fail before rendering" }}'
+receivers:
+  blueprint/source: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    profiles:
+      receivers: [blueprint/source]
+      exporters: [debug]

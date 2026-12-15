@@ -54,7 +54,7 @@ blueprints:
         ...
 ```
 
-5. Decide which pipeline(s) your blueprint should forward to and mark the pipeline(s) with `{{ .forward }}`. The generated forward connector will fill in this value upon config expansion.
+5. Decide which pipeline(s) your blueprint should forward to and mark the pipeline(s) with `{{ .forward }}`. The generated forward connector will fill in this value upon config expansion. For blueprints that support multiple signals, templates also receive `.signalsUsed` — an alphabetically sorted list of unique signals from the pipelines referencing that blueprint instance, validated against `signalsSupported`.
 
 *In this continued example, the receiver blueprint sends out to the `metrics` pipeline, thus the `{{ .forward }}` connector set there.*
 

@@ -9,7 +9,7 @@ blueprints:
               grpc:
                 endpoint: {{ .values.endpoint }}
         pipelines:
-          {{- range .signals }}
+          {{- range .signalsUsed }}
           {{ . }}:
             receivers: [otlp]
             exporters: [{{ $.forward }}]
