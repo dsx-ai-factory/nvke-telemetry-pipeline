@@ -2,6 +2,35 @@ suite: otel-lgtm
 templates:
   - templates/otel-lgtm.yaml
 tests:
+  - it: disables token automount on the dedicated backend service account
+    release:
+      namespace: telemetry
+    documentSelector:
+      path: kind
+      value: ServiceAccount
+    asserts:
+      - equal:
+          path: metadata.name
+          value: lgtm
+      - equal:
+          path: metadata.namespace
+          value: telemetry
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+
+  - it: runs the backend with its dedicated account and no automatic token mount
+    documentSelector:
+      path: kind
+      value: Deployment
+    asserts:
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: lgtm
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+
   - it: renders the backend by default
     asserts:
       - containsDocument:
@@ -470,6 +499,11 @@ tests:
       otel-lgtm:
         enabled: false
     asserts:
+      - containsDocument:
+          apiVersion: v1
+          kind: ServiceAccount
+          name: lgtm
+        not: true
       - containsDocument:
           apiVersion: apps/v1
           kind: Deployment
