@@ -13,7 +13,15 @@ reachable network services.
 
 ## Export the Configuration
 
-From the repository root, build the chart dependencies with `task chart:deps`.
+From the repository root, add the Helm repositories and build the chart dependencies:
+
+```bash
+helm repo add open-telemetry https://open-telemetry.github.io/opentelemetry-helm-charts --force-update
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts --force-update
+helm repo add metrics-server https://kubernetes-sigs.github.io/metrics-server/ --force-update
+helm dependency build nktp
+```
+
 Export the configuration from the reviewed chart revision:
 
 ```bash
@@ -35,7 +43,15 @@ variables in the native Collector's environment:
 | `DSX_TELEMETRY_TOKEN_FILE` | Native token file, normally `/run/dsx-host-telemetry/token` |
 
 The native node_exporter listens on `127.0.0.1:19100`. Enable its filefd, sysctl,
-and systemd collectors. The process scraper reads allowlisted kubelet,
+and systemd collectors. Select all three inotify limits explicitly:
+
+```text
+--collector.sysctl.include=fs.inotify.max_user_instances
+--collector.sysctl.include=fs.inotify.max_user_watches
+--collector.sysctl.include=fs.inotify.max_queued_events
+```
+
+The process scraper reads allowlisted kubelet,
 containerd, and Open vSwitch processes. Run the Collector with journal and process
 read permissions. Limit its writable state to `/var/lib/dsx-host-telemetry`.
 Use a Collector distribution that provides every component in the configuration.
@@ -51,7 +67,7 @@ Unix workload attestor.
 The native token fetcher requests a SPIRE JWT-SVID and exchanges it at the
 shard's HTTPS Identity Keys endpoint for a DSX JWT-SVID. It renews the token in a
 private runtime directory using atomic file replacement. The Collector's
-`bearertokenauth` extension reads that file during export. Wait for an exchanged
+`bearertokenauth` extension loads the token from that file. Wait for an exchanged
 token before starting the Collector.
 
 The gateway must verify JWT signatures, issuer, audience, and expiry, and
