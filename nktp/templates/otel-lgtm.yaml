@@ -26,6 +26,13 @@ providers:
       foldersFromFilesStructure: false` }}
 {{- if $lgtm.enabled }}
 apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lgtm
+  namespace: {{ .Release.Namespace }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
 kind: ConfigMap
 metadata:
   name: lgtm-dashboard-provider
@@ -93,6 +100,8 @@ spec:
         # Roll the pod when dashboards change; Grafana only reads them at startup.
         checksum/dashboards: {{ print ((.Files.Glob "dashboards/default/*.json").AsConfig) $provider | sha256sum }}
     spec:
+      serviceAccountName: lgtm
+      automountServiceAccountToken: false
       {{- with $lgtm.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

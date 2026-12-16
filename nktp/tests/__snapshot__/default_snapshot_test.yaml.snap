@@ -4891,6 +4891,13 @@ matches the snapshot with default values:
             secretName: nktp-nodeless-metrics-client-tls
   93: |
     apiVersion: v1
+    automountServiceAccountToken: false
+    kind: ServiceAccount
+    metadata:
+      name: lgtm
+      namespace: NAMESPACE
+  94: |
+    apiVersion: v1
     data:
       nktp.yaml: |
         apiVersion: 1
@@ -4907,7 +4914,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-provider
       namespace: NAMESPACE
-  94: |
+  95: |
     apiVersion: v1
     data:
       nktp-cluster-events.json: |
@@ -5484,7 +5491,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-cluster-events
       namespace: NAMESPACE
-  95: |
+  96: |
     apiVersion: v1
     data:
       nktp-daemonset.json: |
@@ -6235,7 +6242,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-daemonset
       namespace: NAMESPACE
-  96: |
+  97: |
     apiVersion: v1
     data:
       nktp-dependencies.json: |
@@ -7539,7 +7546,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-dependencies
       namespace: NAMESPACE
-  97: |
+  98: |
     apiVersion: v1
     data:
       nktp-gateway-logs.json: |
@@ -8047,7 +8054,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-gateway-logs
       namespace: NAMESPACE
-  98: |
+  99: |
     apiVersion: v1
     data:
       nktp-gateway-metrics.json: |
@@ -8555,7 +8562,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-gateway-metrics
       namespace: NAMESPACE
-  99: |
+  100: |
     apiVersion: v1
     data:
       nktp-gateway-traces.json: |
@@ -9063,7 +9070,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-gateway-traces
       namespace: NAMESPACE
-  100: |
+  101: |
     apiVersion: v1
     data:
       nktp-health.json: |
@@ -13525,7 +13532,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-health
       namespace: NAMESPACE
-  101: |
+  102: |
     apiVersion: v1
     data:
       nktp-large-target-metrics.json: |
@@ -15143,7 +15150,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-large-target-metrics
       namespace: NAMESPACE
-  102: |
+  103: |
     apiVersion: v1
     data:
       nktp-nodeless-metrics.json: |
@@ -15976,7 +15983,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-nodeless-metrics
       namespace: NAMESPACE
-  103: |
+  104: |
     apiVersion: v1
     data:
       nktp-operator.json: |
@@ -16097,7 +16104,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-operator
       namespace: NAMESPACE
-  104: |
+  105: |
     apiVersion: v1
     data:
       nktp-watchdog.json: |
@@ -16753,7 +16760,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-watchdog
       namespace: NAMESPACE
-  105: |
+  106: |
     apiVersion: v1
     data:
       otel-lgtm-health.json: |
@@ -16818,7 +16825,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-otel-lgtm-health
       namespace: NAMESPACE
-  106: |
+  107: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -16844,7 +16851,7 @@ matches the snapshot with default values:
           targetPort: 4318
       selector:
         app: lgtm
-  107: |
+  108: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -16862,6 +16869,7 @@ matches the snapshot with default values:
           labels:
             app: lgtm
         spec:
+          automountServiceAccountToken: false
           containers:
             - env:
                 - name: GF_AUTH_ANONYMOUS_ENABLED
@@ -16902,6 +16910,7 @@ matches the snapshot with default values:
                   name: p8s-storage
                 - mountPath: /data/pyroscope
                   name: pyroscope-storage
+          serviceAccountName: lgtm
           volumes:
             - configMap:
                 name: lgtm-dashboard-provider
@@ -16945,7 +16954,7 @@ matches the snapshot with default values:
               name: p8s-storage
             - emptyDir: {}
               name: pyroscope-storage
-  108: |
+  109: |
     apiVersion: scheduling.k8s.io/v1
     description: Prioritizes NKTP telemetry below Kubernetes system-critical Pods.
     globalDefault: false
@@ -16954,7 +16963,7 @@ matches the snapshot with default values:
       name: nktp-telemetry-critical
     preemptionPolicy: PreemptLowerPriority
     value: 1000000000
-  109: |
+  110: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -16967,7 +16976,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-watchdog-collector
         namespace: NAMESPACE
-  110: |
+  111: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: Role
     metadata:
@@ -16991,7 +17000,7 @@ matches the snapshot with default values:
           - get
           - list
           - watch
-  111: |
+  112: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: RoleBinding
     metadata:
@@ -17005,7 +17014,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-watchdog-targetallocator
         namespace: NAMESPACE
-  112: |
+  113: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:

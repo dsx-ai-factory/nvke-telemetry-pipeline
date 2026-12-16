@@ -2,6 +2,10 @@
 
 [grafana/otel-lgtm](https://github.com/grafana/docker-otel-lgtm) is an all-in-one observability backend (Grafana, Loki, Tempo, Prometheus) with OTLP ingest.
 NKTP deploys it by default so that telemetry is viewable immediately after install.
+The backend runs as the dedicated `lgtm` service account with service account
+token automount disabled on both the account and the pod. It needs no Kubernetes
+API access and receives no RBAC grants from the chart. The separate dependency
+inventory Collector keeps its own service account and read-only API access.
 Prometheus is available on port 9090 of the `lgtm` Service, for example
 `http://lgtm.nktp.svc:9090` when installed in namespace `nktp`. Grafana is served on port 3000 of the `lgtm` service, with anonymous admin access (no login).
 
