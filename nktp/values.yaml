@@ -4594,6 +4594,7 @@ native_host:
 
         bearertokenauth/dsx:
           filename: ${env:DSX_TELEMETRY_TOKEN_FILE}
+          check_jwt_expiry: true
       receivers:
         prometheus:
           trim_metric_suffixes: false
@@ -4733,6 +4734,7 @@ native_host:
 
       exporters:
         otlp/metrics:
+          retry_on_auth_error: true
           endpoint: ${env:DSX_TELEMETRY_ENDPOINT}
           tls: &tls
             insecure: false
@@ -4749,6 +4751,7 @@ native_host:
           auth:
             authenticator: bearertokenauth/dsx
         otlp/logs:
+          retry_on_auth_error: true
           endpoint: ${env:DSX_TELEMETRY_ENDPOINT}
           tls: *tls
           sending_queue:

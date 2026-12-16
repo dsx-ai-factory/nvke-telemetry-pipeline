@@ -67,8 +67,15 @@ Unix workload attestor.
 The native token fetcher requests a SPIRE JWT-SVID and exchanges it at the
 shard's HTTPS Identity Keys endpoint for a DSX JWT-SVID. It renews the token in a
 private runtime directory using atomic file replacement. The Collector's
-`bearertokenauth` extension loads the token from that file. Wait for an exchanged
-token before starting the Collector.
+`bearertokenauth` extension loads the token from that file. Initial provisioning
+verifies the exchange. At boot, the Collector can start before a token is ready
+and buffer into its bounded queues.
+
+Use an NVIDIA Collector release that provides `check_jwt_expiry` in bearer-token
+authentication and `retry_on_auth_error` in the gRPC exporter. The exported
+configuration enables both. Missing or expired tokens pause export while
+collection continues into bounded durable queues. Renewed credentials resume
+queued delivery without restarting the Collector.
 
 The gateway must verify JWT signatures, issuer, audience, and expiry, and
 authorize the exchanged workload subject. Use verified server TLS. Resolve the
