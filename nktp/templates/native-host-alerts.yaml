@@ -1,0 +1,42 @@
+{{- $alerts := .Values.native_host.alerts -}}
+{{- if $alerts.enabled -}}
+{{- if empty $alerts.expectedHosts -}}
+{{- fail "native_host.alerts.expectedHosts must list the hosts covered by native telemetry" -}}
+{{- end -}}
+apiVersion: {{ if eq $alerts.kind "VMRule" }}operator.victoriametrics.com/v1beta1{{ else }}monitoring.coreos.com/v1{{ end }}
+kind: {{ $alerts.kind }}
+metadata:
+  name: nktp-native-host
+  namespace: {{ .Release.Namespace }}
+  {{- with $alerts.labels }}
+  labels:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  groups:
+    - name: native-host-inventory
+      interval: 30s
+      rules:
+        {{- $seen := dict }}
+        {{- range $host := $alerts.expectedHosts }}
+        {{- $identity := printf "%s/%s" $host.cluster $host.name }}
+        {{- if hasKey $seen $identity }}
+        {{- fail (printf "Duplicate native host identity %s" $identity) }}
+        {{- end }}
+        {{- $_ := set $seen $identity true }}
+        - record: host_telemetry_expected
+          expr: vector(1)
+          labels:
+            k8s_cluster_name: {{ $host.cluster | quote }}
+            host_name: {{ $host.name | quote }}
+        {{- range $process := $host.processes }}
+        - record: host_telemetry_expected_process
+          expr: vector(1)
+          labels:
+            k8s_cluster_name: {{ $host.cluster | quote }}
+            host_name: {{ $host.name | quote }}
+            process_name: {{ $process | quote }}
+        {{- end }}
+        {{- end }}
+    {{- (.Files.Get "files/alerts/native-host.yaml" | fromYaml).groups | toYaml | nindent 4 }}
+{{- end }}
