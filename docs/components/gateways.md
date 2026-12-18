@@ -54,6 +54,8 @@ Use `<gateway>.otelcol.config` for Collector configuration and
 `<gateway>.kubernetes` for Kubernetes workload configuration. Autoscaling
 requires the Kubernetes resource metrics API. Retain `GOMEMLIMIT` and `GOGC` when
 replacing `<gateway>.kubernetes.env`.
+Set each gateway's [replica limits](../guides/size_resources.md#collector-replica-counts)
+under `<gateway>.kubernetes.autoscaler`.
 To grant the gateways more Kubernetes API access, see
 [Kubernetes API access](node_collector.md#kubernetes-api-access).
 The examples there are for the node Collector; bind the rules to each gateway's

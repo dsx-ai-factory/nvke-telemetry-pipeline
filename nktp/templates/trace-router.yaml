@@ -1,12 +1,9 @@
 {{- if .Values.trace_router.enabled }}
 {{- $workload := deepCopy .Values.trace_router -}}
 {{- $spec := omit $workload.kubernetes "config" -}}
-{{- /* The autoscaler owns the replica count once it has changed it. Rendering replicas as well makes a later upgrade fail, or reset the count in one step. */ -}}
-{{- if $spec.autoscaler -}}
-  {{- $spec = omit $spec "replicas" -}}
-{{- end -}}
 {{- $sidecar := $workload.sidecar | default dict -}}
 
+{{- include "nktp.builder.omitAutoscaledReplicas" (dict "target" $spec) -}}
 {{- include "nktp.builder.withPriorityClass" (dict "target" $spec "root" $) -}}
 {{- include "nktp.builder.withImagePullSecrets" (dict "target" $spec "root" $) -}}
 {{- $image := include "nktp.image" (dict "imageRegistry" .Values.global.imageRegistry "image" ($workload.otelcol.image | default .Values.otelcol_image)) -}}

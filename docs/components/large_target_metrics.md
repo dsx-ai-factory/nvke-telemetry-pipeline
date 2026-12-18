@@ -39,7 +39,9 @@ to opt out, without changing the separate Target Allocator's priority.
 A `queue_batch` processor splits scrapes before queue admission. The memory limiter
 starts refusing above 7.8 GiB of Go heap, below the 12 GiB container limit.
 Autoscaling requires the Kubernetes resource metrics API and
-distributes whole targets. An individual endpoint must still fit in one
+distributes whole targets. Set
+[replica limits](../guides/size_resources.md#collector-replica-counts) under
+`large_target_metrics.kubernetes.autoscaler`. An individual endpoint must still fit in one
 Collector. Scrape defaults limit each response to 1,000,000 samples and 1 GiB.
 Split endpoints that exceed these limits into smaller scrape targets where
 possible. If raising the scrape limits, size the exporter queue, memory request

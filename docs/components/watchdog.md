@@ -21,6 +21,8 @@ for every source of self-telemetry.
 
 The bundled OpenTelemetry Operator manages the watchdog. Autoscaling requires the
 Kubernetes resource metrics API, commonly provided by metrics-server.
+Set [replica limits](../guides/size_resources.md#collector-replica-counts)
+under `watchdog.kubernetes.autoscaler`.
 Setting `watchdog.kubernetes.targetAllocator.enabled` to `false` will cause Helm
 rendering to fail.
 The allocator has independent resource and security settings under

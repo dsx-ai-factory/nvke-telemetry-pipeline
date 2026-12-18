@@ -102,6 +102,22 @@ blueprints value).
   {{- end -}}
 {{- end -}}
 
+{{/*
+The HPA writes spec.replicas through the Collector's scale subresource.
+Applying a fixed count too can conflict with it or reset a scaled workload.
+When maxReplicas is set without a minimum, the Operator defaults the minimum
+to spec.replicas. Preserve that floor before omitting the fixed count.
+*/}}
+{{- define "nktp.builder.omitAutoscaledReplicas" -}}
+  {{- $spec := .target -}}
+  {{- if and $spec.autoscaler (hasKey $spec "replicas") -}}
+    {{- if and $spec.autoscaler.maxReplicas (eq $spec.autoscaler.minReplicas nil) -}}
+      {{- $_ := set $spec.autoscaler "minReplicas" $spec.replicas -}}
+    {{- end -}}
+    {{- $_ := unset $spec "replicas" -}}
+  {{- end -}}
+{{- end -}}
+
 {{/* Unset priorityClassName inherits priorityClass.name; an empty string opts out. */}}
 {{- define "nktp.builder.withPriorityClass" -}}
   {{- if not (hasKey .target "priorityClassName") -}}

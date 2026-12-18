@@ -95,6 +95,10 @@ func TestSizingExamples(t *testing.T) {
 					require.Equal(t, baselineSpec["initContainers"], spec["initContainers"])
 					assertSizingSubset(t, component["kubernetes"], spec)
 					kubernetes := component["kubernetes"].(map[string]interface{})
+					if _, ok := kubernetes["autoscaler"]; ok {
+						require.NotContains(t, kubernetes, "replicas", name)
+						require.NotContains(t, spec, "replicas", name)
+					}
 					if _, ok := kubernetes["targetAllocator"]; ok {
 						allocators++
 					}
@@ -147,6 +151,9 @@ func TestSizingExamples(t *testing.T) {
 	_, found, err := unstructured.NestedFieldNoCopy(gateway.Object, "spec", "autoscaler")
 	require.NoError(t, err)
 	require.False(t, found)
+	replicas, _, err := unstructured.NestedFieldNoCopy(gateway.Object, "spec", "replicas")
+	require.NoError(t, err)
+	require.EqualValues(t, 2, replicas)
 	env, _, err := unstructured.NestedSlice(gateway.Object, "spec", "env")
 	require.NoError(t, err)
 	require.Equal(t, []interface{}{map[string]interface{}{"name": "GOGC", "value": "75"}}, env)
@@ -225,12 +232,12 @@ func assertRequiredSizing(t *testing.T, values map[string]interface{}) {
 		if component == "daemonset" || component == "cluster_events" {
 			require.Contains(t, names, "POD_NAMESPACE")
 		}
-		if component == "daemonset" {
+		switch component {
+		case "daemonset":
 			require.Contains(t, names, "NODE_NAME")
-		} else {
+		case "cluster_events":
 			fields(prefix, "replicas")
-		}
-		if component != "daemonset" && component != "cluster_events" {
+		default:
 			fields(prefix+".autoscaler", "minReplicas", "maxReplicas", "targetCPUUtilization", "targetMemoryUtilization",
 				"behavior.scaleUp.stabilizationWindowSeconds", "behavior.scaleUp.selectPolicy", "behavior.scaleUp.policies")
 		}

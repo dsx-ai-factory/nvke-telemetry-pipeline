@@ -1,0 +1,52 @@
+suite: Collector replica ownership
+release:
+  namespace: nktp
+templates:
+  - templates/gateway-logs.yaml
+  - templates/gateway-metrics.yaml
+  - templates/gateway-traces.yaml
+  - templates/large-target-metrics.yaml
+  - templates/watchdog.yaml
+  - templates/cluster-events.yaml
+  - templates/nodeless-metrics.yaml
+tests:
+  - it: leaves replicas to the autoscaler on upgrade
+    release:
+      upgrade: true
+    set:
+      cluster_events.kubernetes.autoscaler: {minReplicas: 2, maxReplicas: 8}
+      nodeless_metrics.kubernetes.autoscaler: {minReplicas: 2, maxReplicas: 8}
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 2
+
+  - it: keeps the configured replica count when autoscaling is disabled
+    set:
+      gateway_logs.kubernetes: {autoscaler: null, replicas: 6}
+      gateway_metrics.kubernetes: {autoscaler: null, replicas: 6}
+      gateway_traces.kubernetes: {autoscaler: null, replicas: 6}
+      large_target_metrics.kubernetes: {autoscaler: null, replicas: 6}
+      watchdog.kubernetes: {autoscaler: null, replicas: 6}
+      cluster_events.kubernetes.replicas: 6
+      nodeless_metrics.kubernetes.replicas: 6
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 6
+      - notExists:
+          path: spec.autoscaler
+
+  - it: preserves the Operator's minimum when minReplicas is omitted
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.replicas: 4
+      gateway_metrics.kubernetes.autoscaler.minReplicas: null
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 4

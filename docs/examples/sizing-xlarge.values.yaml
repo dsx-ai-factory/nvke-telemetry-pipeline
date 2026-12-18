@@ -4,7 +4,6 @@
 # Helm replaces env lists, so required variables are included.
 watchdog:
   kubernetes:
-    replicas: 2
     autoscaler:
       minReplicas: 2
       maxReplicas: 16
@@ -50,7 +49,6 @@ watchdog:
             queue_size: 85899346
 gateway_logs:
   kubernetes:
-    replicas: 2
     autoscaler:
       minReplicas: 2
       maxReplicas: 128
@@ -87,7 +85,6 @@ gateway_logs:
             queue_size: 515396076
 gateway_metrics:
   kubernetes:
-    replicas: 2
     autoscaler:
       minReplicas: 2
       maxReplicas: 128
@@ -124,7 +121,6 @@ gateway_metrics:
             queue_size: 515396076
 gateway_traces:
   kubernetes:
-    replicas: 2
     autoscaler:
       minReplicas: 2
       maxReplicas: 128
@@ -199,7 +195,6 @@ daemonset:
           queue_size: 1048576
 large_target_metrics:
   kubernetes:
-    replicas: 2
     autoscaler:
       minReplicas: 2
       maxReplicas: 32
