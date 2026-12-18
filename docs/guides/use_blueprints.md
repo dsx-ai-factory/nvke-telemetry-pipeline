@@ -44,7 +44,7 @@ blueprints:
 ```
 
 `signalsSupported` defaults to `[metrics, logs, traces]` when omitted. A blueprint
-can forward to any subset of its supported signals.
+can be used in and forward to any subset of its supported signals.
 
 Pass blueprint files to NKTP as values files. How you do that depends on how you
 deploy NKTP:
@@ -160,6 +160,14 @@ Every Collector can use every blueprint under `blueprints`, NKTP's and yours. A
 blueprint you pass replaces NKTP's blueprint of the same kind and type. A
 definition in a Collector's own `otelcol.config.blueprints` takes precedence for
 that Collector.
+
+## Use pipeline signals in a template
+
+Blueprint templates receive `.signalsUsed`, the sorted unique signals from the
+`service.pipelines` entries referencing that instance, validated against
+`signalsSupported`. See [NVCB Signals](../../nvcb/docs/authoring/signals.md)
+for details and the
+[multi-signal OTLP example](../../nvcb/docs/examples/multi-signal-otlp.yaml).
 
 ## Check the result
 

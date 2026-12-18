@@ -1,0 +1,21 @@
+# A receiver blueprint must not be used in a pipeline for an unsupported signal.
+blueprints:
+  receivers:
+    source:
+      signalsSupported: [metrics]
+      template: |
+        receivers:
+          otlp: {}
+        pipelines:
+          metrics:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+receivers:
+  blueprint/source: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    logs:
+      receivers: [blueprint/source]
+      exporters: [debug]

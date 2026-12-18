@@ -1,0 +1,21 @@
+# A named pipeline must not use a receiver blueprint for an unsupported signal.
+blueprints:
+  receivers:
+    source:
+      signalsSupported: [metrics]
+      template: |
+        receivers:
+          otlp: {}
+        pipelines:
+          metrics:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+receivers:
+  blueprint/source: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    logs/audit:
+      receivers: [blueprint/source]
+      exporters: [debug]

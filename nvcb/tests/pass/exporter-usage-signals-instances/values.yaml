@@ -1,0 +1,36 @@
+# Each instance gets only the signals of pipelines that use it.
+blueprints:
+  exporters:
+    dynamic:
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          {{- range .signalsUsed }}
+          {{ . }}:
+            receivers: [{{ $.forward }}]
+            exporters: [debug]
+          {{- end }}
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+exporters:
+  blueprint/dynamic/a: {}
+  blueprint/dynamic/b: {}
+  debug/native: {}
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      exporters: [blueprint/dynamic/a]
+    metrics:
+      receivers: [otlp]
+      exporters: [blueprint/dynamic/a]
+    traces:
+      receivers: [otlp]
+      exporters: [blueprint/dynamic/b]
+    profiles/native:
+      receivers: [otlp]
+      exporters: [debug/native]

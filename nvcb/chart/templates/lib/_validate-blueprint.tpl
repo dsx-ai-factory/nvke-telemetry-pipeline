@@ -3,6 +3,16 @@ SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All 
 SPDX-License-Identifier: Apache-2.0
 */}}
 
+{{/* Validate that all signals referencing a blueprint are supported by it. */}}
+{{- define "nvcb.lib.validateBlueprint.signals" -}}
+    {{- $blueprint := . -}}
+    {{- range $signal := $blueprint.signalsUsed -}}
+        {{- if not (has $signal $blueprint.signalsSupported) -}}
+            {{- fail (printf "nvcb: %s blueprint %q does not support signal %q" (trimSuffix "s" $blueprint.kind) $blueprint.id $signal) -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
+
 {{/* Validate fragment structure and signals using .forward; component compatibility is left to the Collector. */}}
 {{- define "nvcb.lib.validateBlueprint" -}}
     {{- $blueprint := . -}}

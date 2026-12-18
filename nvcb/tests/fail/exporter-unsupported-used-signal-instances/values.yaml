@@ -1,0 +1,27 @@
+# An unsupported signal error must identify the specific blueprint instance that used it.
+blueprints:
+  exporters:
+    destination:
+      signalsSupported: [metrics]
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          {{- range .signalsUsed }}
+          {{ . }}:
+            receivers: [{{ $.forward }}]
+            exporters: [debug]
+          {{- end }}
+receivers:
+  otlp: {}
+exporters:
+  blueprint/destination/a: {}
+  blueprint/destination/b: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [blueprint/destination/a]
+    logs:
+      receivers: [otlp]
+      exporters: [blueprint/destination/b]
