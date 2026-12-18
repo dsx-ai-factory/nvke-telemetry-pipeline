@@ -86,6 +86,10 @@ tests:
                 - configMap:
                     name: lgtm-dashboard-nktp-operator
                 - configMap:
+                    name: lgtm-dashboard-nktp-trace-processor
+                - configMap:
+                    name: lgtm-dashboard-nktp-trace-router
+                - configMap:
                     name: lgtm-dashboard-nktp-watchdog
                 - configMap:
                     name: lgtm-dashboard-otel-lgtm-health
@@ -294,7 +298,7 @@ tests:
     asserts:
       - matchRegex:
           path: data["nktp-watchdog.json"]
-          pattern: 'sum\(up\{job=\\"nktp-operator\\"\}\)'
+          pattern: 'count\(up\{job=\\"nktp-operator\\"\} == 0\)'
       - notMatchRegex:
           path: data["nktp-watchdog.json"]
           pattern: 'timestamp\(|metric age|Reporting Operator / allocator'
@@ -376,6 +380,63 @@ tests:
       - notMatchRegex:
           path: data["nktp-gateway-traces.json"]
           pattern: 'opentelemetry_allocator|(metric_points|log_records)[a-z_]*\{job=\\"nktp-gateway-traces\\"'
+
+  - it: provisions the trace router dashboard
+    documentSelector:
+      path: metadata.name
+      value: lgtm-dashboard-nktp-trace-router
+    asserts:
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: '"uid": "nktp-trace-router"'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: '"title": "NKTP Trace Router"'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'otelcol_loadbalancer_backend_outcome_total\{job=\\"nktp-trace-router\\"\}'
+      - notMatchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'nktp-gateway-traces'
+
+  - it: provisions the trace processor dashboard
+    documentSelector:
+      path: metadata.name
+      value: lgtm-dashboard-nktp-trace-processor
+    asserts:
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: '"uid": "nktp-trace-processor"'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: '"title": "NKTP Trace Processor"'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'otelcol_processor_tail_sampling_sampling_trace_dropped_too_early_total\{job=\\"nktp-trace-processor\\"\}'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'otelcol_exporter_sent_metric_points_total\{job=\\"nktp-trace-processor\\"\}'
+      - notMatchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'nktp-gateway-traces|sampling_decision_timer_latency'
+
+  - it: covers the trace workloads, component logs and missing reporters (nktp-health)
+    documentSelector:
+      path: metadata.name
+      value: lgtm-dashboard-nktp-health
+    asserts:
+      - matchRegex:
+          path: data["nktp-health.json"]
+          pattern: 'traces\)\|trace-router\|trace-processor\|large-target-metrics'
+      - matchRegex:
+          path: data["nktp-health.json"]
+          pattern: 'receiver=\\"file_log/\(rcv/nktp_component_logs\)\\"'
+      - notMatchRegex:
+          path: data["nktp-health.json"]
+          pattern: 'file_log/\(targetallocator\|operator\)'
+      - matchRegex:
+          path: data["nktp-health.json"]
+          pattern: '"title": "Missing self-telemetry reporters"'
 
   - it: provisions cluster event activity and leadership logs without requiring scraped metrics
     documentSelector:
@@ -1153,22 +1214,22 @@ tests:
     asserts:
       - matchRegex:
           path: data["nktp-health.json"]
-          pattern: 'otelcol_exporter_send_failed_metric_points_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
+          pattern: 'otelcol_exporter_send_failed_metric_points_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|trace-router\|trace-processor\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
       - matchRegex:
           path: data["nktp-health.json"]
-          pattern: 'otelcol_receiver_refused_metric_points_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
+          pattern: 'otelcol_receiver_refused_metric_points_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|trace-router\|trace-processor\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
       - matchRegex:
           path: data["nktp-health.json"]
-          pattern: 'otelcol_exporter_send_failed_log_records_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
+          pattern: 'otelcol_exporter_send_failed_log_records_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|trace-router\|trace-processor\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
       - matchRegex:
           path: data["nktp-health.json"]
-          pattern: 'otelcol_receiver_refused_log_records_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
+          pattern: 'otelcol_receiver_refused_log_records_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|trace-router\|trace-processor\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
       - matchRegex:
           path: data["nktp-health.json"]
-          pattern: 'otelcol_exporter_send_failed_spans_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
+          pattern: 'otelcol_exporter_send_failed_spans_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|trace-router\|trace-processor\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
       - matchRegex:
           path: data["nktp-health.json"]
-          pattern: 'otelcol_receiver_refused_spans_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
+          pattern: 'otelcol_receiver_refused_spans_total\{job=~\\"nktp-\(daemonset\|cluster-events\|gateway-\(logs\|metrics\|traces\)\|trace-router\|trace-processor\|large-target-metrics\|nodeless-metrics\|watchdog\)-sidecar\\"'
 
   - it: shows all three signals for each sidecar (nktp-watchdog)
     documentSelector:
@@ -1568,6 +1629,96 @@ tests:
       - matchRegex:
           path: data["nktp-gateway-traces.json"]
           pattern: 'sum by \(instance\) \(otelcol_process_memory_rss_bytes\{job=\\"nktp-gateway-traces\\"\}'
+
+  - it: gives every Collector dashboard the same pipeline, resources and switcher (nktp-trace-router)
+    documentSelector:
+      path: metadata.name
+      value: lgtm-dashboard-nktp-trace-router
+    asserts:
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: '"tags": \[\s*"nktp",\s*"nktp-collector"'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: '"type": "dashboards",\s*"tags": \[\s*"nktp-collector"\s*\],\s*"asDropdown": true'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: '"type": "row",\s*"title": "Pipeline"'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: '"type": "row",\s*"title": "Queues and resources"'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: '"type": "row",\s*"title": "Self-telemetry sidecar"'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'sum\(rate\(otelcol_receiver_accepted_spans_total\{job=\\"nktp-trace-router\\"\}\[5m\]\)\)'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'topk\(20, sum by \(instance\) \(rate\(otelcol_receiver_accepted_spans_total\{job=\\"nktp-trace-router\\"\}\[5m\] @ end\(\)\)\)\)'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'sum\(rate\(otelcol_exporter_sent_spans_total\{job=\\"nktp-trace-router\\"\}\[5m\]\)\)'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'sum\(rate\(otelcol_exporter_send_failed_spans_total\{job=\\"nktp-trace-router\\"\}\[5m\]\)\)'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'sum\(rate\(otelcol_receiver_refused_spans_total\{job=\\"nktp-trace-router\\"\}\[5m\]\)\)'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'max by \(instance, exporter, data_type\) \(otelcol_exporter_queue_size\{job=\\"nktp-trace-router\\"\}'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'sum by \(instance\) \(rate\(otelcol_process_cpu_seconds_total\{job=\\"nktp-trace-router\\"\}'
+      - matchRegex:
+          path: data["nktp-trace-router.json"]
+          pattern: 'sum by \(instance\) \(otelcol_process_memory_rss_bytes\{job=\\"nktp-trace-router\\"\}'
+
+  - it: gives every Collector dashboard the same pipeline, resources and switcher (nktp-trace-processor)
+    documentSelector:
+      path: metadata.name
+      value: lgtm-dashboard-nktp-trace-processor
+    asserts:
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: '"tags": \[\s*"nktp",\s*"nktp-collector"'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: '"type": "dashboards",\s*"tags": \[\s*"nktp-collector"\s*\],\s*"asDropdown": true'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: '"type": "row",\s*"title": "Pipeline"'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: '"type": "row",\s*"title": "Queues and resources"'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: '"type": "row",\s*"title": "Self-telemetry sidecar"'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'sum\(rate\(otelcol_receiver_accepted_spans_total\{job=\\"nktp-trace-processor\\"\}\[5m\]\)\)'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'topk\(20, sum by \(instance\) \(rate\(otelcol_receiver_accepted_spans_total\{job=\\"nktp-trace-processor\\"\}\[5m\] @ end\(\)\)\)\)'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'sum\(rate\(otelcol_exporter_sent_spans_total\{job=\\"nktp-trace-processor\\"\}\[5m\]\)\)'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'sum\(rate\(otelcol_exporter_send_failed_spans_total\{job=\\"nktp-trace-processor\\"\}\[5m\]\)\)'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'sum\(rate\(otelcol_receiver_refused_spans_total\{job=\\"nktp-trace-processor\\"\}\[5m\]\)\)'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'max by \(instance, exporter, data_type\) \(otelcol_exporter_queue_size\{job=\\"nktp-trace-processor\\"\}'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'sum by \(instance\) \(rate\(otelcol_process_cpu_seconds_total\{job=\\"nktp-trace-processor\\"\}'
+      - matchRegex:
+          path: data["nktp-trace-processor.json"]
+          pattern: 'sum by \(instance\) \(otelcol_process_memory_rss_bytes\{job=\\"nktp-trace-processor\\"\}'
 
   - it: gives every Collector dashboard the same pipeline, resources and switcher (nktp-daemonset)
     documentSelector:

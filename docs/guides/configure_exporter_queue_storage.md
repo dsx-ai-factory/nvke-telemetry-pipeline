@@ -303,8 +303,9 @@ Choose serialized queue capacity using
 account for heap overhead in the memory budget. The container memory limit is
 `<component>.kubernetes.resources.limits.memory`. The **Memory (RSS) · top 20**
 panel in [NKTP Metrics Gateway](../../nktp/dashboards/default/nktp-gateway-metrics.json)
-and [NKTP Watchdog](../../nktp/dashboards/default/nktp-watchdog.json) shows
-observed resident memory. [Size resources](size_resources.md) lists the default
+shows observed resident memory. The **Go heap and memory limiter** panel in
+[NKTP Watchdog](../../nktp/dashboards/default/nktp-watchdog.json) shows heap
+against the memory limiter's thresholds. [Size resources](size_resources.md) lists the default
 container limits and runtime memory targets.
 
 ### Configure the queue
