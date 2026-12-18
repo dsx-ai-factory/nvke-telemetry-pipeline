@@ -30,15 +30,17 @@ sidecar (`job="nktp-<name>-sidecar"`), never both.
 | File | Title | Description |
 | --- | --- | --- |
 | `default/nktp-dependencies.json` | NKTP Dependencies | Cluster-wide installation inventory for monitoring and OpenTelemetry CRDs, monitor resources, the resource metrics API, KSM, the Operator, exporters, and cert-manager. Includes API availability and optional workload readiness. |
-| `default/nktp-health.json` | NKTP Health | Workload readiness, pipeline faults, queue pressure, diagnostic logs, and internal traces across all Collectors, with a separate row for the sidecars. |
+| `default/nktp-health.json` | NKTP Health | Workload readiness, Collectors whose self-telemetry is missing, pipeline faults, queue pressure, diagnostic logs, and internal traces across all Collectors, with a separate row for the sidecars. |
 | `default/nktp-daemonset.json` | NKTP DaemonSet | Node collector pipeline for all three signals per node, its Target Allocator, resources, and sidecar. |
-| `default/nktp-watchdog.json` | NKTP Watchdog | Watchdog pipeline, its Target Allocator and the Operator scrape, resources, and sidecar. |
+| `default/nktp-watchdog.json` | NKTP Watchdog | Watchdog pipeline, self-telemetry received from each source and by receiver, its Target Allocator and the Operator scrape, heap against the memory limiter, resources, and sidecar. |
 | `default/nktp-gateway-logs.json` | NKTP Logs Gateway | Logs gateway pipeline, resources, and sidecar. |
 | `default/nktp-gateway-metrics.json` | NKTP Metrics Gateway | Metrics gateway pipeline, resources, and sidecar. |
 | `default/nktp-gateway-traces.json` | NKTP Traces Gateway | Traces gateway pipeline, resources, and sidecar. |
 | `default/nktp-cluster-events.json` | NKTP Cluster Events | Kubernetes Event reader pipeline, leader election, resources, and sidecar. |
 | `default/nktp-large-target-metrics.json` | NKTP Large-target Metrics | Large-target pool pipeline, its Target Allocator, the largest targets, kube-state-metrics scrape health, resources, and sidecar. |
 | `default/nktp-nodeless-metrics.json` | NKTP Nodeless Metrics | Nodeless pool pipeline, its Target Allocator, per-target health and Probe success, resources, and sidecar. |
+| `default/nktp-trace-router.json` | NKTP Trace Router | Trace router pipeline, requests and latency for each trace processor, resolved backends and ring changes, resources, and sidecar. Shows data only when `trace_router` is enabled. |
+| `default/nktp-trace-processor.json` | NKTP Trace Processor | Trace processor pipeline, including service graph metrics, tail sampling decisions and traces lost before a decision, resources, and sidecar. Shows data only when `trace_processor` is enabled. |
 | `default/nktp-operator.json` | NKTP Operator | OpenTelemetry Operator reconciliation, webhook HTTP traffic and process health. Requires scraped Operator metrics in the selected Prometheus datasource. |
 | `default/otel-lgtm-health.json` | OTel LGTM Health | Bundled LGTM collector up, receive/export rates, memory, and exporter queue. |
 
