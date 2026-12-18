@@ -87,3 +87,25 @@ for sizing the pool for large scrape responses, and
 behave when a component is saturated. See
 [Self-telemetry sidecars](../architecture/self_telemetry.md#sizing) for how the
 sidecar sizes were chosen.
+
+## Collector replica counts
+
+The gateways, watchdog and large-target pool use a Horizontal Pod Autoscaler
+(HPA) by default. The HPA writes the Collector's replica count. Configure
+`kubernetes.autoscaler.minReplicas` and `maxReplicas` to bound the pool.
+If you omit the minimum while setting a maximum, the chart preserves the
+Operator's fallback to the configured replica count.
+
+For a fixed size, disable the autoscaler and set the replica count together.
+For example, to run four logs gateway replicas, add this to your values file.
+
+```yaml
+gateway_logs:
+  kubernetes:
+    autoscaler: null
+    replicas: 4
+```
+
+The cluster event reader and nodeless metrics pool use fixed counts by
+default. Collector scaling does not change Target Allocator replicas. See
+[Upgrading](../../nktp/README.md#upgrading) before changing scaling modes.
