@@ -5,7 +5,7 @@
     "name": "dynamo-goodput-reference"
   },
   "spec": {
-    "description": "SPDX-License-Identifier: Apache-2.0\nCopyright (c) 2026 NVIDIA Corporation\n\nDynamo frontend latency and request-level goodput from native request records in Loki.",
+    "description": "Dynamo frontend latency and request-level goodput from native request records in Loki.",
     "id": null,
     "uid": "dynamo-goodput-reference",
     "title": "Reference - Dynamo Inference Goodput",
