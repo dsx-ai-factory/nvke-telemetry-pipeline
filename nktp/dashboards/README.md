@@ -13,7 +13,7 @@ later when importing the examples.
 
 1. Open Grafana → **Dashboards** → **Import**.
 2. Upload the JSON file (or paste its contents).
-3. Select a Prometheus datasource. Example dashboards declare an input named `DS_PROMETHEUS`.
+3. Select a Prometheus datasource (`DS_PROMETHEUS`). The Dynamo goodput example also requires a Loki datasource (`DS_LOKI`).
 4. Confirm the labels required by the dashboard you import. Most example queries use `k8s_cluster_name` (from the OpenTelemetry resource attribute `k8s.cluster.name`).
 
 ## Default (autoloaded into LGTM)
@@ -47,9 +47,43 @@ sidecar (`job="nktp-<name>-sidecar"`), never both.
 | File | Title | Description |
 | --- | --- | --- |
 | `examples/availability-per-cluster-reference.json` | Reference - Cluster Availability | Per-cluster capacity availability (GPUs, including MIG instances by profile) and service availability (Kubernetes API). Requires `k8s_cluster_name`. Extra installs: NVIDIA GPU Operator with DCGM Exporter (GPU panels read the metric names from before and after the DCGM Exporter 4.9.0 renames); NVSentinel Janitor. |
+| `examples/dynamo-goodput-reference.json` | Reference - Dynamo Inference Goodput | Request and token goodput, traffic, latency percentiles, and GPU readings by workload. Requires Dynamo frontend metrics, workload-map, and native request records in Loki. GPU panels additionally require kube-state-metrics and DCGM Exporter. Refer to the prerequisites below. |
 | `examples/etcd-reference.json` | Reference - etcd | etcd health, RPCs, storage, memory, and network traffic. Requires a Prometheus datasource that scrapes etcd; the cluster filter uses `k8s_cluster_name` when available. |
 | `examples/kubernetes-health-reference.json` | Reference - Kubernetes Health | Cluster, control-plane, node, pod, and workload health. Requires `k8s_cluster_name`. |
 | `examples/nvsentinel-latency-errors-reference.json` | Reference - NVSentinel Latency and Errors | NVSentinel latency, errors, deployment health, GPU health, node draining, MongoDB, and fault quarantine. Requires `k8s_cluster_name`. See https://github.com/NVIDIA/NVSentinel. |
+
+## Dynamo goodput prerequisites
+
+The Dynamo example measures successfully completed requests that meet all three
+editable limits: time to first token (TTFT), time per output token (TPOT), and
+request latency. Refer to the [inference-perf goodput definition](https://github.com/kubernetes-sigs/inference-perf/blob/main/docs/goodput.md).
+Rates use the selected wall-clock period, including idle time. Native trace
+delivery is best effort. Missing `request_end` or `request_payload` records can
+undercount goodput. Missing payloads can also inflate attainment by shrinking its
+denominator. Check trace coverage before interpreting attainment; coverage cannot
+detect entirely missing payloads.
+
+Before importing, arrange collection of:
+
+- Dynamo frontend metrics and valid Running workload and Pod observations from
+  [workload-map](https://github.com/dsx-ai-factory/workload-map).
+- Native `request_end` and `request_payload` records in Loki. Enable
+  `DYN_REQUEST_TRACE=1`, `DYN_REQUEST_TRACE_RECORDS=request_end,request_payload`,
+  and `DYN_REQUEST_TRACE_SINKS=stderr` on the frontends, and collect their logs.
+  Payload logging retains prompts and responses. Refer to
+  [Dynamo observability](https://docs.nvidia.com/dynamo/knowledge-base/concepts/observability-architecture#request-trace-fan-out).
+- For GPU panels, kube-state-metrics GPU limits and DCGM Exporter's 4.9.0+
+  metric names: `DCGM_FI_DEV_GPU_UTIL_RATIO`, `DCGM_FI_DEV_FB_USED_BYTES`,
+  `DCGM_FI_DEV_FB_CAPACITY_BYTES`, `DCGM_FI_PROF_DRAM_UTIL_RATIO`, and
+  `DCGM_FI_DEV_SM_CLOCK_HERTZ`. DCGM samples need lowercase `hostname` matching
+  kube-state-metrics `node`, plus GPU `UUID` and full-device readings.
+
+The queries use `k8s_cluster_name`, matching NKTP's other examples. Loki records
+also need `k8s_namespace_name` and `k8s_pod_name`. Request correlation currently
+assumes Grove frontend Pod names, not every Dynamo deployment layout. Validated
+with Dynamo runtime 1.6.2. Send requests, then check the dashboard's Diagnostics
+row if workloads or telemetry are missing. Shared workloads can display the
+same full-device GPU readings; these do not isolate individual workload usage.
 
 ## Dependency inventory
 
