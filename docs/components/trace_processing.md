@@ -12,6 +12,9 @@ either feature. Both are off by default.
 They sit between the node collectors and the traces gateway, which is
 unchanged. Each sends its own metrics, logs and traces through its
 [sidecar](../architecture/self_telemetry.md) to the NKTP watchdog.
+The bundled Grafana has an NKTP Trace Router and an NKTP Trace Processor
+dashboard, which show where spans go and what tail sampling keeps, drops or
+loses.
 
 You do not need them to see complete traces in a backend. A backend joins
 spans by trace ID however they arrive.
