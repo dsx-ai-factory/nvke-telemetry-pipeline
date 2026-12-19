@@ -58,7 +58,10 @@ The Dynamo example measures successfully completed requests that meet all three
 editable limits: time to first token (TTFT), time per output token (TPOT), and
 request latency. Refer to the [inference-perf goodput definition](https://github.com/kubernetes-sigs/inference-perf/blob/main/docs/goodput.md).
 Rates use the selected wall-clock period, including idle time. Native trace
-delivery is best effort; missing records can undercount goodput.
+delivery is best effort. Missing `request_end` or `request_payload` records can
+undercount goodput. Missing payloads can also inflate attainment by shrinking its
+denominator. Check trace coverage before interpreting attainment; coverage cannot
+detect entirely missing payloads.
 
 Before importing, arrange collection of:
 
