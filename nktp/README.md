@@ -160,12 +160,13 @@ Pod Autoscaler (HPA). Set `kubernetes.autoscaler.minReplicas` on each Collector
 that needs a higher floor. For a fixed size, set `kubernetes.autoscaler: null`
 and `kubernetes.replicas` together.
 
-Helm 4 upgrades inherit the previous release's apply mode. For a client-side
-release, review field ownership and use `--server-side=true` on the upgrade.
-A client-side upgrade can reset a scaled Collector to the CRD default.
-Switching to a fixed size or rolling back to a chart that writes replicas can
-conflict with the HPA. Review the live count before transferring ownership.
-Forcing the conflict can immediately reduce capacity.
+On the first upgrade from a chart that set `spec.replicas`, an autoscaled
+Collector can briefly drop to one replica even with server-side apply.
+If Helm still owns the field and the HPA has yet to change it, removing it
+lets the Operator webhook default the count to one until the HPA reconciles.
+Check the live count, field ownership and HPA health before upgrading.
+Allow for a temporary loss of capacity. Switching to a fixed size or rolling
+back to a chart that sets replicas can also conflict with the HPA.
 
 If the target chart version updates the bundled OpenTelemetry or Prometheus
 CRDs, follow [Update CRDs](#update-crds) before `helm upgrade`. Helm does not upgrade

@@ -10,9 +10,7 @@ templates:
   - templates/cluster-events.yaml
   - templates/nodeless-metrics.yaml
 tests:
-  - it: leaves replicas to the autoscaler on upgrade
-    release:
-      upgrade: true
+  - it: leaves replicas to the autoscaler
     set:
       cluster_events.kubernetes.autoscaler: {minReplicas: 2, maxReplicas: 8}
       nodeless_metrics.kubernetes.autoscaler: {minReplicas: 2, maxReplicas: 8}
@@ -39,7 +37,7 @@ tests:
       - notExists:
           path: spec.autoscaler
 
-  - it: preserves the Operator's minimum when minReplicas is omitted
+  - it: uses the configured replica count when the default minimum is cleared
     template: templates/gateway-metrics.yaml
     set:
       gateway_metrics.kubernetes.replicas: 4
@@ -50,3 +48,57 @@ tests:
       - equal:
           path: spec.autoscaler.minReplicas
           value: 4
+
+  - it: keeps two replicas when only the default autoscaler is removed
+    set:
+      gateway_logs.kubernetes.autoscaler: null
+      gateway_metrics.kubernetes.autoscaler: null
+      gateway_traces.kubernetes.autoscaler: null
+      large_target_metrics.kubernetes.autoscaler: null
+      watchdog.kubernetes.autoscaler: null
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - notExists:
+          path: spec.autoscaler
+
+  - it: keeps the chart minimum when the override omits it
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.replicas: 6
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 2
+
+  - it: retains the previous floor when only the minimum is cleared
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.minReplicas: null
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 2
+
+  - it: rejects a minimum without a maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.replicas: 6
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: null
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects an autoscaler with only a target instead of losing the fixed count
+    template: templates/cluster-events.yaml
+    set:
+      cluster_events.kubernetes.replicas: 6
+      cluster_events.kubernetes.autoscaler: {targetCPUUtilization: 80}
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count

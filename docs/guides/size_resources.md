@@ -93,8 +93,11 @@ sidecar sizes were chosen.
 The gateways, watchdog and large-target pool use a Horizontal Pod Autoscaler
 (HPA) by default. The HPA writes the Collector's replica count. Configure
 `kubernetes.autoscaler.minReplicas` and `maxReplicas` to bound the pool.
-If you omit the minimum while setting a maximum, the chart preserves the
-Operator's fallback to the configured replica count.
+Omitting `minReplicas` from your override keeps the chart default of two.
+Set `minReplicas: null` to use `kubernetes.replicas` as the minimum instead.
+An autoscaler needs a positive `maxReplicas`. To disable it, clear the
+whole block with `autoscaler: null`. The gateways, watchdog and large-target
+pool keep two replicas if you disable autoscaling without specifying a count.
 
 For a fixed size, disable the autoscaler and set the replica count together.
 For example, to run four logs gateway replicas, add this to your values file.

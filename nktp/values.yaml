@@ -725,7 +725,6 @@ watchdog:
     mode: statefulset # Required by the operator's Target Allocator support.
     managementState: managed
     upgradeStrategy: automatic
-    replicas: 2
     targetAllocator:
       enabled: true # Assign each explicit scrape target to one watchdog replica.
       mtls:
@@ -1167,7 +1166,6 @@ gateway_logs:
     mode: statefulset # Stable replica identities preserve each replica's persistent queue.
     managementState: managed
     upgradeStrategy: automatic
-    replicas: 2
     autoscaler:
       minReplicas: 2
       maxReplicas: 128
@@ -1489,7 +1487,6 @@ gateway_metrics:
     mode: statefulset # Stable replica identities preserve each replica's persistent queue.
     managementState: managed
     upgradeStrategy: automatic
-    replicas: 2
     autoscaler:
       minReplicas: 2
       maxReplicas: 128
@@ -1811,7 +1808,6 @@ gateway_traces:
     mode: statefulset # Stable replica identities preserve each replica's persistent queue.
     managementState: managed
     upgradeStrategy: automatic
-    replicas: 2
     autoscaler:
       minReplicas: 2
       maxReplicas: 128
@@ -3210,7 +3206,6 @@ large_target_metrics:
     mode: statefulset # The Target Allocator uses stable Collector identities.
     managementState: managed
     upgradeStrategy: automatic
-    replicas: 2
     targetAllocator:
       enabled: true
       mtls:

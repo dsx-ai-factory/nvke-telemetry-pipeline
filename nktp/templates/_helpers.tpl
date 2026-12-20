@@ -110,8 +110,15 @@ to spec.replicas. Preserve that floor before omitting the fixed count.
 */}}
 {{- define "nktp.builder.omitAutoscaledReplicas" -}}
   {{- $spec := .target -}}
-  {{- if and $spec.autoscaler (hasKey $spec "replicas") -}}
-    {{- if and $spec.autoscaler.maxReplicas (eq $spec.autoscaler.minReplicas nil) -}}
+  {{- /* Keep the former fixed count when an override clears the HPA or its floor. */ -}}
+  {{- if and .defaultReplicas (not (hasKey $spec "replicas")) -}}
+    {{- $_ := set $spec "replicas" .defaultReplicas -}}
+  {{- end -}}
+  {{- if ne $spec.autoscaler nil -}}
+    {{- if or (not (kindIs "map" $spec.autoscaler)) (lt (int $spec.autoscaler.maxReplicas) 1) -}}
+      {{- fail "Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count" -}}
+    {{- end -}}
+    {{- if and (eq $spec.autoscaler.minReplicas nil) (ne $spec.replicas nil) -}}
       {{- $_ := set $spec.autoscaler "minReplicas" $spec.replicas -}}
     {{- end -}}
     {{- $_ := unset $spec "replicas" -}}
