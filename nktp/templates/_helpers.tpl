@@ -115,7 +115,12 @@ to spec.replicas. Preserve that floor before omitting the fixed count.
     {{- $_ := set $spec "replicas" .defaultReplicas -}}
   {{- end -}}
   {{- if ne $spec.autoscaler nil -}}
-    {{- if or (not (kindIs "map" $spec.autoscaler)) (lt (int $spec.autoscaler.maxReplicas) 1) -}}
+    {{- $maxReplicas := "" -}}
+    {{- if kindIs "map" $spec.autoscaler -}}
+      {{- /* JSON distinguishes a numeric value from a quoted string. */ -}}
+      {{- $maxReplicas = toJson $spec.autoscaler.maxReplicas -}}
+    {{- end -}}
+    {{- if or (not (regexMatch "^[1-9][0-9]{0,9}$" $maxReplicas)) (gt (int64 $maxReplicas) 2147483647) -}}
       {{- fail "Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count" -}}
     {{- end -}}
     {{- if and (eq $spec.autoscaler.minReplicas nil) (ne $spec.replicas nil) -}}

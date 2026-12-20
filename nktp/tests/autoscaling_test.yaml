@@ -102,3 +102,27 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects a quoted maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: "8"
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects a fractional maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 3.5
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects an out-of-range maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 2147483648
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
