@@ -1,0 +1,114 @@
+groups:
+- name: host-telemetry
+  interval: 30s
+  rules:
+  - alert: HostTelemetryMissing
+    expr: |
+      host_telemetry_expected == 1
+      unless on (k8s_cluster_name, host_name)
+      (max by (k8s_cluster_name, host_name) (
+        timestamp(node_uname_info{telemetry_source="host-native"})
+      ) > time() - 180)
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: Native host metrics are missing or stale.
+      description: >-
+        Host {{ $labels.host_name }} in {{ $labels.k8s_cluster_name }} has no fresh native host metrics. Check host power, management-network
+        connectivity, SPIRE, Identity Keys, token renewal, and dsx-host-telemetry.service.
+  - alert: HostJournalHeartbeatMissing
+    expr: |
+      host_telemetry_expected == 1
+      unless on (k8s_cluster_name, host_name)
+      (max by (k8s_cluster_name, host_name) (
+        host_telemetry_journal_heartbeat_timestamp_seconds{telemetry_source="host-native"}
+      ) > time() - 180)
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: The native journal pipeline has no fresh heartbeat.
+      description: >-
+        Check dsx-host-telemetry-heartbeat.timer, persistent journald, and the native collector on {{ $labels.k8s_cluster_name }}/{{ $labels.host_name
+        }}. Replayed journal entries retain their source timestamp.
+  - alert: HostTelemetryResourceMetricsMissing
+    expr: |
+      host_telemetry_expected == 1
+      unless on (k8s_cluster_name, host_name)
+      (
+        max by (k8s_cluster_name, host_name) (timestamp(node_filefd_allocated{telemetry_source="host-native"})) > time() - 180
+        and on (k8s_cluster_name, host_name)
+        max by (k8s_cluster_name, host_name) (timestamp(node_filefd_maximum{telemetry_source="host-native"})) > time() - 180
+        and on (k8s_cluster_name, host_name)
+        max by (k8s_cluster_name, host_name) (timestamp(node_sysctl_fs_inotify_max_user_instances{telemetry_source="host-native"})) > time() - 180
+        and on (k8s_cluster_name, host_name)
+        max by (k8s_cluster_name, host_name) (timestamp(node_sysctl_fs_inotify_max_user_watches{telemetry_source="host-native"})) > time() - 180
+        and on (k8s_cluster_name, host_name)
+        max by (k8s_cluster_name, host_name) (timestamp(node_sysctl_fs_inotify_max_queued_events{telemetry_source="host-native"})) > time() - 180
+      )
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: Native file-handle or inotify limit metrics are missing.
+      description: >-
+        Check filefd and sysctl collectors on {{ $labels.k8s_cluster_name }}/{{ $labels.host_name }}.
+  - alert: HostTelemetryProcessMetricsMissing
+    expr: |
+      host_telemetry_expected_process == 1
+      unless on (k8s_cluster_name, host_name, process_name)
+      (max by (k8s_cluster_name, host_name, process_name) (
+        timestamp({__name__="process.open_file_descriptors",telemetry_source="host-native"})
+      ) > time() - 180)
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: An expected native process FD metric is missing.
+      description: >-
+        Check whether {{ $labels.process_name }} is running and whether the host process scraper can inspect it on {{ $labels.k8s_cluster_name
+        }}/{{ $labels.host_name }}.
+  - alert: HostTelemetryCollectorFailed
+    expr: |
+      min by (k8s_cluster_name, host_name) (
+        node_scrape_collector_success{telemetry_source="host-native",collector=~"filefd|sysctl"}
+      ) == 0
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: A native node-exporter subcollector is failing.
+      description: >-
+        Inspect dsx-node-exporter.service on {{ $labels.k8s_cluster_name }}/{{ $labels.host_name }}.
+  - alert: HostTelemetryExportFailing
+    expr: |
+      sum by (k8s_cluster_name, host_name) (
+        rate(otelcol_exporter_send_failed_log_records_total{telemetry_source="host-native"}[5m])
+      ) > 0
+      or
+      sum by (k8s_cluster_name, host_name) (
+        rate(otelcol_exporter_send_failed_metric_points_total{telemetry_source="host-native"}[5m])
+      ) > 0
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: Native telemetry export is failing.
+      description: >-
+        Check the configured endpoint, network, TLS trust, bearer authentication, and queue on {{ $labels.k8s_cluster_name }}/{{ $labels.host_name
+        }}. Complete delivery loss is detected by the central expected-host rules.
+  - alert: HostTelemetryQueuePressure
+    expr: |
+      max by (k8s_cluster_name, host_name, exporter) (
+        otelcol_exporter_queue_size{telemetry_source="host-native"}
+        / (otelcol_exporter_queue_capacity{telemetry_source="host-native"} > 0)
+      ) > 0.8
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: A native telemetry delivery queue is over 80 percent full.
+      description: >-
+        Restore delivery from {{ $labels.k8s_cluster_name }}/{{ $labels.host_name }} before the bounded {{ $labels.exporter }} queue starts rejecting
+        data.
