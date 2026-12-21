@@ -504,7 +504,7 @@ When `global.clusterName` is empty, the value is `unknown`.
 | opentelemetry-kube-stack | 0.29.0 | OpenTelemetry Operator and CRDs | Yes | `opentelemetry-kube-stack` |
 | prometheus-node-exporter | 4.56.1 | node-exporter | Yes | `node-exporter` |
 | metrics-server | 3.14.0 | Kubernetes resource metrics API | No | `metrics-server` |
-| prometheus-blackbox-exporter | 11.21.2 | blackbox_exporter | No | `blackbox-exporter` |
+| prometheus-blackbox-exporter | 12.1.1 | blackbox_exporter | No | `blackbox-exporter` |
 
 <!-- END CHART DEPENDENCIES -->
 
@@ -527,7 +527,7 @@ The table explains when each image runs; Helm test images are excluded.
 | `ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.166.0` | Runs in Collector workloads and their sidecars; Runs with the workload that declares it |
 | `ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.162.0` | Runs only when `opentelemetry-kube-stack.opentelemetry-operator.enabled=true` |
 | `ghcr.io/open-telemetry/opentelemetry-operator/target-allocator:0.162.0` | Runs by default for node, large-target, nodeless, and watchdog Collectors |
-| `quay.io/prometheus/blackbox-exporter:v0.29.1` | Runs only when `blackbox-exporter.enabled=true` |
+| `quay.io/prometheus/blackbox-exporter:v0.30.0` | Runs only when `blackbox-exporter.enabled=true` |
 | `quay.io/prometheus/node-exporter:v1.13.1` | Runs only when `node-exporter.enabled=true` |
 | `registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0` | Runs only when `kube-state-metrics.enabled=true` |
 | `registry.k8s.io/kubectl:v1.35.11` | Runs before install or upgrade; Runs during Helm hooks: post-delete |
