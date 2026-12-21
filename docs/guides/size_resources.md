@@ -95,8 +95,10 @@ The gateways, watchdog and large-target pool use a Horizontal Pod Autoscaler
 `kubernetes.autoscaler.minReplicas` and `maxReplicas` to bound the pool.
 Omitting `minReplicas` from your override keeps the chart default of two.
 Set `minReplicas: null` to use `kubernetes.replicas` as the minimum instead.
-An autoscaler needs a positive `maxReplicas`. To disable it, clear the
-whole block with `autoscaler: null`. The gateways, watchdog and large-target
+An autoscaler needs a positive `maxReplicas` at least as large as its
+effective minimum. Lower the minimum as well if you reduce the maximum
+below the chart default. To disable autoscaling, clear the whole block
+with `autoscaler: null`. The gateways, watchdog and large-target
 pool keep two replicas if you disable autoscaling without specifying a count.
 
 For a fixed size, disable the autoscaler and set the replica count together.

@@ -126,3 +126,44 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects a maximum below the chart default minimum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 1
+    asserts:
+      - failedTemplate:
+          errorMessage: kubernetes.autoscaler.minReplicas must be less than or equal to maxReplicas
+
+  - it: rejects a maximum below the minimum derived from replicas
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.replicas: 4
+      gateway_metrics.kubernetes.autoscaler.minReplicas: null
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 3
+    asserts:
+      - failedTemplate:
+          errorMessage: kubernetes.autoscaler.minReplicas must be less than or equal to maxReplicas
+
+  - it: rejects an invalid minimum type
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.minReplicas: "2"
+    asserts:
+      - failedTemplate:
+          errorMessage: kubernetes.autoscaler.minReplicas must be a positive integer when set
+
+  - it: accepts an explicit minimum equal to the maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.minReplicas: 1
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 1
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 1
+      - equal:
+          path: spec.autoscaler.maxReplicas
+          value: 1

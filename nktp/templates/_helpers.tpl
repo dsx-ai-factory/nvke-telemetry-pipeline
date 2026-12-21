@@ -126,6 +126,15 @@ to spec.replicas. Preserve that floor before omitting the fixed count.
     {{- if and (eq $spec.autoscaler.minReplicas nil) (ne $spec.replicas nil) -}}
       {{- $_ := set $spec.autoscaler "minReplicas" $spec.replicas -}}
     {{- end -}}
+    {{- if ne $spec.autoscaler.minReplicas nil -}}
+      {{- $minReplicas := toJson $spec.autoscaler.minReplicas -}}
+      {{- if or (not (regexMatch "^[1-9][0-9]{0,9}$" $minReplicas)) (gt (int64 $minReplicas) 2147483647) -}}
+        {{- fail "kubernetes.autoscaler.minReplicas must be a positive integer when set" -}}
+      {{- end -}}
+      {{- if gt (int64 $minReplicas) (int64 $maxReplicas) -}}
+        {{- fail "kubernetes.autoscaler.minReplicas must be less than or equal to maxReplicas" -}}
+      {{- end -}}
+    {{- end -}}
     {{- $_ := unset $spec "replicas" -}}
   {{- end -}}
 {{- end -}}
