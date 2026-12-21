@@ -65,7 +65,7 @@ detect entirely missing payloads.
 
 Before importing, arrange collection of:
 
-- Dynamo frontend metrics and valid Running workload and Pod observations from
+- Dynamo frontend metrics and valid workload and Pod observations from
   [workload-map](https://github.com/dsx-ai-factory/workload-map).
 - Native `request_end` and `request_payload` records in Loki. Enable
   `DYN_REQUEST_TRACE=1`, `DYN_REQUEST_TRACE_RECORDS=request_end,request_payload`,
