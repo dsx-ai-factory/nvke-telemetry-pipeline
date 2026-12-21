@@ -4538,9 +4538,6 @@ blackbox-exporter:
   replicas: 2
   podDisruptionBudget:
     maxUnavailable: 1
-  podSecurityContext:
-    seccompProfile:
-      type: RuntimeDefault
   resources:
     requests:
       cpu: 10m
