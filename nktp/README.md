@@ -335,7 +335,7 @@ receiver's `otelcol.config`.
   `daemonset.otelcol.config.service.pipelines`. Helm replaces processor lists,
   so include `k8s_attributes` in a custom list to keep enrichment.
   The node Collector has cluster-wide `get/list/watch` access to pods and
-  namespaces. To extract ownership labels, configure
+  namespaces. To attach ownership labels to pod logs, configure
   `daemonset.otelcol.config.processors.k8s_attributes.extract.labels` with
   your label keys and `from: pod` or `from: namespace`.
 - **Prometheus metrics:** create a `ServiceMonitor` or `PodMonitor`. It can live

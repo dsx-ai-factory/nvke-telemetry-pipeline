@@ -174,9 +174,7 @@ k8s.pod.label.cost-center: cc-200
 ```
 
 Missing labels add no attributes. Namespace and pod values remain separate;
-choose precedence and calculate costs in your backend. This shared processor
-also enriches other signals when they match a pod. For scraped metrics, the
-labels describe the pod serving the metrics, as explained above.
+choose precedence and calculate costs in your backend.
 
 ### Custom metrics pipelines
 
