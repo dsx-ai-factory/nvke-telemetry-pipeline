@@ -334,6 +334,10 @@ receiver's `otelcol.config`.
   scraped metrics share the `metrics` pipeline under
   `daemonset.otelcol.config.service.pipelines`. Helm replaces processor lists,
   so include `k8s_attributes` in a custom list to keep enrichment.
+  The node Collector has cluster-wide `get/list/watch` access to pods and
+  namespaces. To extract ownership labels, configure
+  `daemonset.otelcol.config.processors.k8s_attributes.extract.labels` with
+  your label keys and `from: pod` or `from: namespace`.
 - **Prometheus metrics:** create a `ServiceMonitor` or `PodMonitor`. It can live
   in any namespace and needs no NKTP-specific label. If a NetworkPolicy guards
   the metrics port, admit the release namespace. If a monitor references a

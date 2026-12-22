@@ -884,6 +884,7 @@ matches the snapshot with default values:
           - ""
         resources:
           - pods
+          - namespaces
         verbs:
           - get
           - list

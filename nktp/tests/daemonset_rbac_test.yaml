@@ -75,13 +75,13 @@ tests:
           apiVersion: rbac.authorization.k8s.io/v1
         not: true
 
-  - it: grants the collector read-only access to pods for enrichment
+  - it: grants the collector read-only access to pods and namespaces for enrichment
     asserts:
       - equal:
           path: rules
           value:
             - apiGroups: [""]
-              resources: [pods]
+              resources: [pods, namespaces]
               verbs: [get, list, watch]
         documentSelector:
           path: $[?(@.kind == "ClusterRole")].metadata.name

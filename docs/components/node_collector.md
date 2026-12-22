@@ -137,6 +137,47 @@ and pipeline overrides to inherit these defaults. After upgrading, you can
 remove the old enrichment ClusterRole and ClusterRoleBinding you applied
 manually. Keep any custom service account still referenced by the Collector.
 
+### Example: ownership labels on pod logs
+
+To attach ownership to pod logs, add this to your Helm values file. Edit the
+label keys to match your cluster. Helm merges this map with the default
+processor configuration; keep any existing label extraction entries when
+replacing the `labels` list.
+
+```yaml
+daemonset:
+  otelcol:
+    config:
+      processors:
+        k8s_attributes:
+          extract:
+            labels:
+              - key: team
+                from: namespace
+              - key: cost-center
+                from: namespace
+              - key: team
+                from: pod
+              - key: cost-center
+                from: pod
+```
+
+For a namespace labeled `team=platform` and `cost-center=cc-100`, and a pod
+labeled `team=inference` and `cost-center=cc-200`, new pod logs carry these
+resource attributes with the bundled processor's default attribute names:
+
+```yaml
+k8s.namespace.label.team: platform
+k8s.namespace.label.cost-center: cc-100
+k8s.pod.label.team: inference
+k8s.pod.label.cost-center: cc-200
+```
+
+Missing labels add no attributes. Namespace and pod values remain separate;
+choose precedence and calculate costs in your backend. This shared processor
+also enriches other signals when they match a pod. For scraped metrics, the
+labels describe the pod serving the metrics, as explained above.
+
 ### Custom metrics pipelines
 
 Under `daemonset.otelcol.config.service.pipelines`, the default `metrics`
@@ -148,10 +189,12 @@ enrichment.
 
 ## Kubernetes API access
 
-The node Collector's service account can `get`, `list`, and `watch` pods for
-enrichment. The RBAC grant is cluster-wide, and the processor filters its pod
-watch to the local node. The default extraction uses pod metadata only. If you
-configure additional extraction, apply any extra grants it requires. See the
+The node Collector's service account can `get`, `list`, and `watch` pods and
+namespaces for enrichment, including their labels and annotations. The RBAC
+grant is cluster-wide, and the processor filters its pod watch to the local
+node. The default extraction uses pod metadata only; configure `extract.labels`
+to add ownership labels as shown above. Extraction from other Kubernetes
+resources requires additional grants. See the
 [`k8s_attributes` processor README](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/processor/k8sattributesprocessor/README.md).
 
 The same service account can `get` `nodes/metrics` for kubelet scrapes and the
@@ -167,7 +210,7 @@ Allocators use their own separate service accounts, configured with
 
 | Collector | Default service account | Chart bindings that follow `kubernetes.serviceAccount` |
 | --- | --- | --- |
-| `daemonset` | `nktp-daemonset-collector` | `get` on `nodes/metrics` and the `/metrics` non-resource URL, plus pod `get/list/watch` |
+| `daemonset` | `nktp-daemonset-collector` | `get` on `nodes/metrics` and the `/metrics` non-resource URL, plus pod and namespace `get/list/watch` |
 | `large_target_metrics` | `nktp-large-target-metrics-collector` | `get` on the `/metrics` non-resource URL |
 | `cluster_events` | `nktp-cluster-events-collector` | Events `get/list/watch`, and `get/update` on the election Lease |
 | `watchdog` | `nktp-watchdog-collector` | `get` on the Operator's `/metrics`, rendered only when the bundled Operator is enabled with `clusterRole.create` and `manager.metrics.secure` (the defaults) |
