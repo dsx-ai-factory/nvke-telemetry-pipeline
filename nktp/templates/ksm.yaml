@@ -53,7 +53,9 @@ spec:
         nktp.nvidia.io/ksm-shard: {{ $shard | quote }}
     spec:
       {{- /* Container settings are separated from the remaining PodSpec fields. */}}
-      {{- omit $k "resources" "env" "securityContext" "podSecurityContext" "serviceAccount" "containers" "serviceAccountName" "volumes" | toYaml | nindent 6 }}
+      {{- with omit $k "resources" "env" "securityContext" "podSecurityContext" "serviceAccount" "containers" "serviceAccountName" "volumes" }}
+      {{- toYaml . | nindent 6 }}
+      {{- end }}
       serviceAccountName: {{ $group.serviceAccount }}
       {{- with $volumes }}
       volumes:
