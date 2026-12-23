@@ -88,6 +88,25 @@ tests:
       - notExists:
           path: spec.template.spec.priorityClassName
 
+  - it: renders both workload types without optional Pod fields
+    set:
+      priorityClass.create: false
+      priorityClass.name: ""
+      kube-state-metrics.kubernetes.nodeSelector: null
+      kube-state-metrics.daemonset.kubernetes.tolerations: null
+    asserts:
+      - hasDocuments:
+          count: 7
+      - notExists:
+          path: spec.template.spec.nodeSelector
+      - notExists:
+          path: spec.template.spec.priorityClassName
+      - notExists:
+          path: spec.template.spec.tolerations
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: kube-state-metrics
+
   - it: preserves a shared KSM priority override
     set:
       kube-state-metrics.kubernetes.priorityClassName: ksm-priority
