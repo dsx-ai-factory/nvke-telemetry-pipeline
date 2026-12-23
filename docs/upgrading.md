@@ -8,6 +8,15 @@ When an upgrade changes bundled CRDs, review the relevant versions in the
 or [Prometheus Operator changelog](https://github.com/prometheus-operator/prometheus-operator/blob/main/CHANGELOG.md)
 and complete any required migrations before applying those CRDs.
 
+## KSM DaemonSet environment
+
+When you explicitly supply `NODE_NAME`, the KSM DaemonSet renders your entry
+once. Keep that entry before variables using `$(NODE_NAME)`, and use
+`spec.nodeName` to identify the local node for KSM sharding.
+
+After upgrading an installation that set `NODE_NAME` explicitly, check the
+DaemonSet Pod template contains one entry and that KSM Pods become ready.
+
 ## Cluster-wide Secret access is opt-in
 
 `targetAllocatorClusterSecretAccess` defaults to `false`. Existing node allocator
