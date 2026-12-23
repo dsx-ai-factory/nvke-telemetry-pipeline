@@ -165,7 +165,7 @@ func load(dir, path string) (kind, name string, definition *yaml.Node, err error
 }
 
 // check validates a definition: a template that calls only allowed functions,
-// a semantic version, and a description, and no other fields.
+// a semantic version, a description, and an optional list of supported signals.
 func check(definition *yaml.Node) error {
 	if definition.Kind != yaml.MappingNode {
 		return errors.New("must be a map")
@@ -173,8 +173,19 @@ func check(definition *yaml.Node) error {
 	fields := map[string]string{}
 	for i := 0; i+1 < len(definition.Content); i += 2 {
 		key, value := definition.Content[i].Value, definition.Content[i+1]
+		if key == "signalsSupported" {
+			if value.Kind != yaml.SequenceNode {
+				return errors.New("signalsSupported must be a list")
+			}
+			for _, signal := range value.Content {
+				if signal.ShortTag() != "!!str" || strings.TrimSpace(signal.Value) == "" {
+					return errors.New("signalsSupported must contain only non-empty strings")
+				}
+			}
+			continue
+		}
 		if key != "template" && key != "version" && key != "description" {
-			return fmt.Errorf("unsupported field %q: use template, version, and description", key)
+			return fmt.Errorf("unsupported field %q: use template, version, description, and optionally signalsSupported", key)
 		}
 		if value.Kind != yaml.ScalarNode {
 			return fmt.Errorf("%s must be a string", key)
