@@ -155,6 +155,11 @@ Review the upgrade notes for your target version, available through
 [More information](#more-information), and merge the required changes into
 your Helm values file before upgrading.
 
+**Autoscaled Collectors.** The chart leaves `spec.replicas` to the Horizontal
+Pod Autoscaler (HPA). Set `kubernetes.autoscaler.minReplicas` on each Collector
+that needs a higher floor. For a fixed size, set `kubernetes.autoscaler: null`
+and `kubernetes.replicas` together.
+
 If the target chart version updates the bundled OpenTelemetry or Prometheus
 CRDs, follow [Update CRDs](#update-crds) before `helm upgrade`. Helm does not upgrade
 CRDs installed from a chart's `crds/` directory. Leaving outdated CRDs in place

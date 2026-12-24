@@ -102,6 +102,43 @@ blueprints value).
   {{- end -}}
 {{- end -}}
 
+{{/*
+The HPA writes spec.replicas through the Collector's scale subresource.
+Applying a fixed count too can conflict with it or reset a scaled workload.
+When maxReplicas is set without a minimum, the Operator defaults the minimum
+to spec.replicas. Preserve that floor before omitting the fixed count.
+*/}}
+{{- define "nktp.builder.omitAutoscaledReplicas" -}}
+  {{- $spec := .target -}}
+  {{- /* Keep the former fixed count when an override clears the HPA or its floor. */ -}}
+  {{- if and .defaultReplicas (not (hasKey $spec "replicas")) -}}
+    {{- $_ := set $spec "replicas" .defaultReplicas -}}
+  {{- end -}}
+  {{- if ne $spec.autoscaler nil -}}
+    {{- $maxReplicas := "" -}}
+    {{- if kindIs "map" $spec.autoscaler -}}
+      {{- /* JSON distinguishes a numeric value from a quoted string. */ -}}
+      {{- $maxReplicas = toJson $spec.autoscaler.maxReplicas -}}
+    {{- end -}}
+    {{- if or (not (regexMatch "^[1-9][0-9]{0,9}$" $maxReplicas)) (gt (int64 $maxReplicas) 2147483647) -}}
+      {{- fail "Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count" -}}
+    {{- end -}}
+    {{- if and (eq $spec.autoscaler.minReplicas nil) (ne $spec.replicas nil) -}}
+      {{- $_ := set $spec.autoscaler "minReplicas" $spec.replicas -}}
+    {{- end -}}
+    {{- if ne $spec.autoscaler.minReplicas nil -}}
+      {{- $minReplicas := toJson $spec.autoscaler.minReplicas -}}
+      {{- if or (not (regexMatch "^[1-9][0-9]{0,9}$" $minReplicas)) (gt (int64 $minReplicas) 2147483647) -}}
+        {{- fail "kubernetes.autoscaler.minReplicas must be a positive integer when set" -}}
+      {{- end -}}
+      {{- if gt (int64 $minReplicas) (int64 $maxReplicas) -}}
+        {{- fail "kubernetes.autoscaler.minReplicas must be less than or equal to maxReplicas" -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $_ := unset $spec "replicas" -}}
+  {{- end -}}
+{{- end -}}
+
 {{/* Unset priorityClassName inherits priorityClass.name; an empty string opts out. */}}
 {{- define "nktp.builder.withPriorityClass" -}}
   {{- if not (hasKey .target "priorityClassName") -}}

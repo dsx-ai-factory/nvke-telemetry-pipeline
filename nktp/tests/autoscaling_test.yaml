@@ -1,0 +1,170 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 Yunova Co., Ltd. All rights reserved.
+suite: Collector replica ownership
+release:
+  namespace: nktp
+templates:
+  - templates/gateway-logs.yaml
+  - templates/gateway-metrics.yaml
+  - templates/gateway-traces.yaml
+  - templates/large-target-metrics.yaml
+  - templates/watchdog.yaml
+  - templates/cluster-events.yaml
+  - templates/nodeless-metrics.yaml
+tests:
+  - it: leaves replicas to the autoscaler
+    set:
+      cluster_events.kubernetes.autoscaler: {minReplicas: 2, maxReplicas: 8}
+      nodeless_metrics.kubernetes.autoscaler: {minReplicas: 2, maxReplicas: 8}
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 2
+
+  - it: keeps the configured replica count when autoscaling is disabled
+    set:
+      gateway_logs.kubernetes: {autoscaler: null, replicas: 6}
+      gateway_metrics.kubernetes: {autoscaler: null, replicas: 6}
+      gateway_traces.kubernetes: {autoscaler: null, replicas: 6}
+      large_target_metrics.kubernetes: {autoscaler: null, replicas: 6}
+      watchdog.kubernetes: {autoscaler: null, replicas: 6}
+      cluster_events.kubernetes.replicas: 6
+      nodeless_metrics.kubernetes.replicas: 6
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 6
+      - notExists:
+          path: spec.autoscaler
+
+  - it: uses the configured replica count when the default minimum is cleared
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.replicas: 4
+      gateway_metrics.kubernetes.autoscaler.minReplicas: null
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 4
+
+  - it: keeps two replicas when only the default autoscaler is removed
+    set:
+      gateway_logs.kubernetes.autoscaler: null
+      gateway_metrics.kubernetes.autoscaler: null
+      gateway_traces.kubernetes.autoscaler: null
+      large_target_metrics.kubernetes.autoscaler: null
+      watchdog.kubernetes.autoscaler: null
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - notExists:
+          path: spec.autoscaler
+
+  - it: keeps the chart minimum when the override omits it
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.replicas: 6
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 2
+
+  - it: retains the previous floor when only the minimum is cleared
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.minReplicas: null
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 2
+
+  - it: rejects a minimum without a maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.replicas: 6
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: null
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects an autoscaler with only a target instead of losing the fixed count
+    template: templates/cluster-events.yaml
+    set:
+      cluster_events.kubernetes.replicas: 6
+      cluster_events.kubernetes.autoscaler: {targetCPUUtilization: 80}
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects a quoted maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: "8"
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects a fractional maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 3.5
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects an out-of-range maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 2147483648
+    asserts:
+      - failedTemplate:
+          errorMessage: Set kubernetes.autoscaler.maxReplicas to a positive integer or set kubernetes.autoscaler to null for a fixed replica count
+
+  - it: rejects a maximum below the chart default minimum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 1
+    asserts:
+      - failedTemplate:
+          errorMessage: kubernetes.autoscaler.minReplicas must be less than or equal to maxReplicas
+
+  - it: rejects a maximum below the minimum derived from replicas
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.replicas: 4
+      gateway_metrics.kubernetes.autoscaler.minReplicas: null
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 3
+    asserts:
+      - failedTemplate:
+          errorMessage: kubernetes.autoscaler.minReplicas must be less than or equal to maxReplicas
+
+  - it: rejects an invalid minimum type
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.minReplicas: "2"
+    asserts:
+      - failedTemplate:
+          errorMessage: kubernetes.autoscaler.minReplicas must be a positive integer when set
+
+  - it: accepts an explicit minimum equal to the maximum
+    template: templates/gateway-metrics.yaml
+    set:
+      gateway_metrics.kubernetes.autoscaler.minReplicas: 1
+      gateway_metrics.kubernetes.autoscaler.maxReplicas: 1
+    asserts:
+      - notExists:
+          path: spec.replicas
+      - equal:
+          path: spec.autoscaler.minReplicas
+          value: 1
+      - equal:
+          path: spec.autoscaler.maxReplicas
+          value: 1

@@ -2309,7 +2309,6 @@ matches the snapshot with default values:
         seccompProfile:
           type: RuntimeDefault
       priorityClassName: nktp-telemetry-critical
-      replicas: 2
       resources:
         limits:
           cpu: "4"
@@ -2561,7 +2560,6 @@ matches the snapshot with default values:
         seccompProfile:
           type: RuntimeDefault
       priorityClassName: nktp-telemetry-critical
-      replicas: 2
       resources:
         limits:
           cpu: "6"
@@ -2813,7 +2811,6 @@ matches the snapshot with default values:
         seccompProfile:
           type: RuntimeDefault
       priorityClassName: nktp-telemetry-critical
-      replicas: 2
       resources:
         limits:
           cpu: "4"
@@ -4284,7 +4281,6 @@ matches the snapshot with default values:
         seccompProfile:
           type: RuntimeDefault
       priorityClassName: nktp-telemetry-critical
-      replicas: 2
       resources:
         limits:
           cpu: "4"
@@ -18844,7 +18840,6 @@ matches the snapshot with default values:
         seccompProfile:
           type: RuntimeDefault
       priorityClassName: nktp-telemetry-critical
-      replicas: 2
       resources:
         limits:
           cpu: "4"
