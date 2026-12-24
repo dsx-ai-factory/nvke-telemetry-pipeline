@@ -8,15 +8,6 @@ When an upgrade changes bundled CRDs, review the relevant versions in the
 or [Prometheus Operator changelog](https://github.com/prometheus-operator/prometheus-operator/blob/main/CHANGELOG.md)
 and complete any required migrations before applying those CRDs.
 
-## KSM DaemonSet environment
-
-When you explicitly supply `NODE_NAME`, the KSM DaemonSet renders your entry
-once. Keep that entry before variables using `$(NODE_NAME)`, and use
-`spec.nodeName` to identify the local node for KSM sharding.
-
-After upgrading an installation that set `NODE_NAME` explicitly, check the
-DaemonSet Pod template contains one entry and that KSM Pods become ready.
-
 ## Cluster-wide Secret access is opt-in
 
 `targetAllocatorClusterSecretAccess` defaults to `false`. Existing node allocator
@@ -71,6 +62,60 @@ When replacing an omitted or empty Secret watch list with an explicit list,
 include the release namespace and its RBAC if you need to retain its default
 watch. Verify credentialed scraping and rotation after the upgrade. See
 [Configure monitor credential access](guides/configure_secret_access.md).
+
+## KSM DaemonSet environment
+
+The KSM DaemonSet now renders an explicitly configured `NODE_NAME` once.
+Keep it before any variable that uses `$(NODE_NAME)`. For node-local sharding
+use `valueFrom.fieldRef.fieldPath: spec.nodeName`, or omit the explicit entry
+to use the chart default.
+
+Check the **stored release manifest** as well as the live Pod template. For
+example, with yq v4 and the default workload name for release `nktp`:
+
+```sh
+helm get manifest nktp -n telemetry | yq 'select(.kind == "DaemonSet" and .metadata.name == "nktp-ksm-pods") |
+  .spec.template.spec.containers[] | select(.name == "kube-state-metrics") |
+  .env[] | select(.name == "NODE_NAME")'
+```
+
+If the old release contains two entries, a client-side Helm upgrade can
+delete **both** by name, leaving `--node=$(NODE_NAME)` unexpanded even on a
+Ready Pod. To avoid rolling out that template, recreate just this DaemonSet
+through Helm. Use the same target chart and complete values for both steps.
+Schedule a maintenance window for a gap in node-local Pod metrics. If the
+old manifest already has one entry and the live template is correct, use
+the normal upgrade procedure.
+
+1. Complete the CRD steps above. Review the rendered diff, including any
+   other changes in your target release. Pause any automatic reconciler
+   that would re-enable the DaemonSet between steps.
+2. Disable the DaemonSet and confirm it has been removed. Adjust the release,
+   namespace, chart path, values file and workload name for your installation.
+
+   ```sh
+   helm upgrade nktp ./nktp -n telemetry -f values.yaml \
+     --set kube-state-metrics.daemonset.enabled=false
+   kubectl wait -n telemetry --for=delete daemonset/nktp-ksm-pods --timeout=2m
+   ```
+
+3. Re-enable it to create a fresh Pod template. This procedure also works
+   if an earlier upgrade already removed both entries.
+
+   ```sh
+   helm upgrade nktp ./nktp -n telemetry -f values.yaml \
+     --set kube-state-metrics.daemonset.enabled=true
+   kubectl rollout status -n telemetry daemonset/nktp-ksm-pods
+   kubectl get -n telemetry daemonset/nktp-ksm-pods -o yaml |
+     yq '.spec.template.spec.containers[] | select(.name == "kube-state-metrics") |
+       .env[] | select(.name == "NODE_NAME")'
+   ```
+
+4. Verify exactly one entry resolves from `spec.nodeName` in the template
+   and the replacement Pods. Confirm each node's scrape target reports
+   metrics for Pods scheduled on that node. Resume reconciliation with
+   the final values. If recreation fails, keep the release under manual
+   control and restore the last working chart and values before resuming.
 
 ## Host logs use a blueprint
 

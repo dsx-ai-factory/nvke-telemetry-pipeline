@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/validation"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -93,6 +94,50 @@ func TestClientSideApplyAnnotationLimit(t *testing.T) {
 				require.ErrorContains(t, err, "262144")
 			} else {
 				require.NoError(t, err)
+			}
+		})
+	}
+}
+
+// TestClientSideApplyKSMRecreation covers the upgrade path for releases that
+// stored duplicate NODE_NAME entries. Disabling must remove the old merge
+// target before Helm recreates it with the downward API field.
+func TestClientSideApplyKSMRecreation(t *testing.T) {
+	for _, enabled := range []string{"false", "true"} {
+		t.Run("daemonset="+enabled, func(t *testing.T) {
+			rendered := command(t, "helm", "template", "nktp", "../../nktp", "--is-upgrade",
+				"--show-only", "templates/ksm.yaml",
+				"--set", "kube-state-metrics.daemonset.enabled="+enabled,
+				"--set", "kube-state-metrics.daemonset.kubernetes.env[0].name=NODE_NAME",
+				"--set", "kube-state-metrics.daemonset.kubernetes.env[0].valueFrom.fieldRef.fieldPath=spec.nodeName")
+			decoder := yaml.NewYAMLOrJSONDecoder(bytes.NewReader(rendered), 4096)
+			count := 0
+			for {
+				var workload appsv1.DaemonSet
+				err := decoder.Decode(&workload)
+				if errors.Is(err, io.EOF) {
+					break
+				}
+				require.NoError(t, err)
+				if workload.Kind != "DaemonSet" {
+					continue
+				}
+				count++
+				require.Equal(t, "nktp-ksm-pods", workload.Name)
+				containers := workload.Spec.Template.Spec.Containers
+				require.Len(t, containers, 1)
+				require.Contains(t, containers[0].Args, "--node=$(NODE_NAME)")
+				require.Len(t, containers[0].Env, 1)
+				node := containers[0].Env[0]
+				require.Equal(t, "NODE_NAME", node.Name)
+				require.NotNil(t, node.ValueFrom)
+				require.NotNil(t, node.ValueFrom.FieldRef)
+				require.Equal(t, "spec.nodeName", node.ValueFrom.FieldRef.FieldPath)
+			}
+			if enabled == "true" {
+				require.Equal(t, 1, count)
+			} else {
+				require.Zero(t, count)
 			}
 		})
 	}
