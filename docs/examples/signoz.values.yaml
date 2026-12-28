@@ -1,0 +1,127 @@
+# Send all telemetry to SigNoz Cloud, authenticating with a request header, and
+# turn off the bundled LGTM backend. For another OTLP/gRPC backend that uses a
+# header, change the endpoint, the header name, and the Secret reference.
+#
+# Create the Secret in the release namespace before installing. Edit the
+# namespace and key first:
+# NKTP_NAMESPACE=nktp
+# SIGNOZ_INGESTION_KEY="<ingestion-key>"
+# kubectl create secret generic signoz-ingestion-key \
+#   --namespace "$NKTP_NAMESPACE" \
+#   --from-literal="SIGNOZ_INGESTION_KEY=$SIGNOZ_INGESTION_KEY"
+#
+# Replace <region> in all five endpoints with your SigNoz Cloud region.
+# Helm replaces env lists, so the chart's other variables are included.
+otel-lgtm:
+  enabled: false
+
+watchdog:
+  kubernetes:
+    env:
+      - name: GOMEMLIMIT
+        value: 192MiB
+      - name: GOGC
+        value: "50"
+      - name: SIGNOZ_INGESTION_KEY
+        valueFrom:
+          secretKeyRef:
+            name: signoz-ingestion-key
+            key: SIGNOZ_INGESTION_KEY
+  otelcol:
+    config:
+      exporters:
+        otlp_grpc:
+          endpoint: ingest.<region>.signoz.cloud:443
+          tls:
+            insecure: false
+          headers:
+            signoz-ingestion-key: ${env:SIGNOZ_INGESTION_KEY}
+  sidecar:
+    kubernetes:
+      env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: GOMEMLIMIT
+          value: 192MiB
+        - name: SIGNOZ_INGESTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: signoz-ingestion-key
+              key: SIGNOZ_INGESTION_KEY
+    otelcol:
+      config:
+        exporters:
+          otlp_grpc:
+            endpoint: ingest.<region>.signoz.cloud:443
+            tls:
+              insecure: false
+            headers:
+              signoz-ingestion-key: ${env:SIGNOZ_INGESTION_KEY}
+
+gateway_logs:
+  kubernetes:
+    env:
+      - name: GOMEMLIMIT
+        value: 1536MiB
+      - name: GOGC
+        value: "50"
+      - name: SIGNOZ_INGESTION_KEY
+        valueFrom:
+          secretKeyRef:
+            name: signoz-ingestion-key
+            key: SIGNOZ_INGESTION_KEY
+  otelcol:
+    config:
+      exporters:
+        otlp_grpc:
+          endpoint: ingest.<region>.signoz.cloud:443
+          tls:
+            insecure: false
+          headers:
+            signoz-ingestion-key: ${env:SIGNOZ_INGESTION_KEY}
+
+gateway_metrics:
+  kubernetes:
+    env:
+      - name: GOMEMLIMIT
+        value: 1536MiB
+      - name: GOGC
+        value: "50"
+      - name: SIGNOZ_INGESTION_KEY
+        valueFrom:
+          secretKeyRef:
+            name: signoz-ingestion-key
+            key: SIGNOZ_INGESTION_KEY
+  otelcol:
+    config:
+      exporters:
+        otlp_grpc:
+          endpoint: ingest.<region>.signoz.cloud:443
+          tls:
+            insecure: false
+          headers:
+            signoz-ingestion-key: ${env:SIGNOZ_INGESTION_KEY}
+
+gateway_traces:
+  kubernetes:
+    env:
+      - name: GOMEMLIMIT
+        value: 1536MiB
+      - name: GOGC
+        value: "50"
+      - name: SIGNOZ_INGESTION_KEY
+        valueFrom:
+          secretKeyRef:
+            name: signoz-ingestion-key
+            key: SIGNOZ_INGESTION_KEY
+  otelcol:
+    config:
+      exporters:
+        otlp_grpc:
+          endpoint: ingest.<region>.signoz.cloud:443
+          tls:
+            insecure: false
+          headers:
+            signoz-ingestion-key: ${env:SIGNOZ_INGESTION_KEY}

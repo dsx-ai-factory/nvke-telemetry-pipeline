@@ -110,6 +110,8 @@ gateway_traces:
   `kubernetes.env` and reference it from the exporter with `${env:NAME}`, for
   example in `headers`. `env` is a list, so restate the chart's `GOMEMLIMIT`
   and `GOGC` entries.
+- **Complete example**: the [SigNoz values example](examples/signoz.values.yaml)
+  configures all five Collectors for a backend that authenticates with a header.
 
 ## Set the cluster name
 
