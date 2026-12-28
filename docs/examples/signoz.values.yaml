@@ -12,6 +12,9 @@
 #
 # Replace <region> in all five endpoints with your SigNoz Cloud region.
 # Helm replaces env lists, so the chart's other variables are included.
+#
+# For setup steps and troubleshooting, see
+# https://signoz.io/docs/integrations/outposts/nvidia-nktp/
 otel-lgtm:
   enabled: false
 
