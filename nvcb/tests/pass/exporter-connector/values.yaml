@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # An exporter blueprint can contain an internal connector.
 # The connector is scoped like any other component the body declares.
 blueprints:

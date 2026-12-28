@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # Run all workloads on the contrib collector distribution.
 # Start it with: task dev:up -- contrib
 # The tag is inherited from otelcol_image.tag in nktp/values.yaml.

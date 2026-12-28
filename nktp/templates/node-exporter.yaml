@@ -1,3 +1,7 @@
+{{- /*
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+*/ -}}
 {{- /* Mirrors values.schema.json so --skip-schema-validation cannot bypass it. */ -}}
 {{- range (index .Values "node-exporter").extraArgs -}}
 {{- if regexMatch "^--(web\\.config\\.file|collector\\.supervisord)(=|$)|^@|\\$\\(" (toString .) -}}

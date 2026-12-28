@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # Default values for the NKTP Helm chart.
 
 # Opt in to all-namespace Secret get/list/watch and ConfigMap get for the node,

@@ -1,3 +1,7 @@
+{{- /*
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+*/ -}}
 {{- $workload := .Values.cluster_events.kubernetes | default dict }}
 {{- $account := $workload.serviceAccount | default "nktp-cluster-events-collector" }}
 {{- $config := include "nktp.collectorConfig" (dict "config" .Values.cluster_events.otelcol.config "blueprints" .Values.blueprints) | fromYaml }}

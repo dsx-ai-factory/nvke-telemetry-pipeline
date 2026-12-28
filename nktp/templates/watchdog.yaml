@@ -1,3 +1,7 @@
+{{- /*
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+*/ -}}
 {{- $allocator := .Values.watchdog.kubernetes.targetAllocator | default dict -}}
 {{- if not (and (kindIs "map" $allocator) (deepEqual $allocator.enabled true)) -}}
 {{- fail "watchdog.kubernetes.targetAllocator.enabled must be true to assign each scrape target to one watchdog replica" -}}

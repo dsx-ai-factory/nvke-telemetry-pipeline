@@ -6,9 +6,12 @@
 # a license other than Apache-2.0, or when a chart's LICENSE copy differs from
 # the root LICENSE.
 #
-# Headers are required on the file types that carry code: Go, shell, Helm
-# helpers, workflows, Taskfiles and the Tiltfile. Docs, values files, dashboards
-# and test fixtures are not checked.
+# Headers are required on Go, shell, Helm helpers, the Tiltfile, workflows and
+# every other YAML file outside .github/ and the docs directories, except the
+# NVCB golden outputs that `go test ./... -update` regenerates. Helm templates
+# carry the header in a template comment, so it is not rendered. Docs and their
+# examples, dashboards and GitHub configuration other than workflows are not
+# checked.
 
 set -euo pipefail
 
@@ -25,10 +28,15 @@ while IFS= read -r -d '' file; do
     echo "::error file=${file}::missing the SPDX header in its first five lines"
     status=1
   fi
-done < <(git ls-files -z -- \
-  '*.go' '*.sh' '*.tpl' \
-  '.github/workflows/*.yaml' '.github/workflows/*.yml' \
-  '*Taskfile.yml' '*Tiltfile')
+done < <(
+  git ls-files -z -- \
+    '*.go' '*.sh' '*.tpl' '*.yaml' '*.yml' '*Tiltfile' \
+    ':(exclude).github/*.yaml' ':(exclude).github/*.yml' \
+    ':(exclude)docs/*.yaml' ':(exclude)docs/*.yml' \
+    ':(exclude)nvcb/docs/*.yaml' ':(exclude)nvcb/docs/*.yml' \
+    ':(exclude)nvcb/tests/pass/*/output.yaml'
+  git ls-files -z -- '.github/workflows/*.yaml' '.github/workflows/*.yml'
+)
 
 while IFS= read -r match; do
   echo "::error file=${match%%:*}::declares a license other than Apache-2.0: ${match#*:*:}"
@@ -44,6 +52,6 @@ for copy in nktp/LICENSE nvcb/chart/LICENSE; do
 done
 
 if [[ "${status}" -ne 0 ]]; then
-  echo "Copy the two-line header from any file of the same type, for example .github/workflows/secret-scan.yaml."
+  echo "Copy the header from any file of the same type, for example .github/workflows/secret-scan.yaml, or nktp/templates/watchdog.yaml for a Helm template."
 fi
 exit "${status}"

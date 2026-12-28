@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # When signalsSupported is omitted, it defaults to [metrics, logs, traces].
 # Validation runs before rendering so the template never receives an unsupported signal.
 blueprints:

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 name: watchdog
 description: |-
   - **Metrics:** Three source Pods at 100 points/minute each, in batches of 100 points, running for three

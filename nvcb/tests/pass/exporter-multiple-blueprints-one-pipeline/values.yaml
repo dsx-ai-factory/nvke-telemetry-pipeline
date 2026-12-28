@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # Two different exporter blueprints can be referenced by the same pipeline.
 # Each expands into its own scope and its own boundary connector.
 blueprints:

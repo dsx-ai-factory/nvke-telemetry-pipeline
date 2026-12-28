@@ -1,3 +1,7 @@
+{{- /*
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+*/ -}}
 {{- $workload := deepCopy .Values.gateway_metrics -}}
 {{- $spec := omit $workload.kubernetes "config" -}}
 {{- $sidecar := $workload.sidecar | default dict -}}

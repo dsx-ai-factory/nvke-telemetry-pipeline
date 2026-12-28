@@ -1,3 +1,7 @@
+{{- /*
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+*/ -}}
 {{- $key := "nodeless_metrics" }}
 {{- $values := index $.Values $key }}
 {{- $name := printf "nktp-%s-targetallocator" ($key | replace "_" "-") }}

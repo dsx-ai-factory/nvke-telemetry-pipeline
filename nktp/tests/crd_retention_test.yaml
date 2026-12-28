@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 suite: CRD retention packaging
 # Native crds/ files are installed separately and never enter Helm's release
 # manifest. The crds suite checks their presence; this suite catches CRDs moved

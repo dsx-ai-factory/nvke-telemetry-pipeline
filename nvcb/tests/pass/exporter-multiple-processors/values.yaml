@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # An exporter blueprint can declare multiple processors
 # The processors are automatically scoped like the exporter component
 # and the processor order is preserved

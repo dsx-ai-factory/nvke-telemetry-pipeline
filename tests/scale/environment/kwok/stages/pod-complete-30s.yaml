@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # KWOK v0.8.0: complete labelled Pods after 30 seconds of Running time.
 # The pinned pod-ready Stage sets Running and status.startTime together.
 # The caller can observe Succeeded before deleting the Pod.

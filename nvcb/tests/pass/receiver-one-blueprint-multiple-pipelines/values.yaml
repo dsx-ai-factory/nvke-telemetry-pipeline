@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # The same receiver blueprint can be referenced by more than one pipeline.
 # It expands once, and both references point at the same boundary connector.
 blueprints:

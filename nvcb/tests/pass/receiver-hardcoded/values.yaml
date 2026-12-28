@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # A receiver blueprint can be used like a native receiver.
 # A reference to a receiver blueprint is automatically scoped.
 # References to components and pipelines declared within a receiver blueprint are automatically scoped.
