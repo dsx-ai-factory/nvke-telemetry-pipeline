@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # Two instances of the same blueprint receive different parameter values.
 # Both are used in the same pipeline, with independently scoped components.
 blueprints:

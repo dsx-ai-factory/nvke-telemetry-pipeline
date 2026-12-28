@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # Mixed metrics, logs, spans, Events, large-target and nodeless workload.
 # NKTP uses default pipelines, self-telemetry, resources and autoscaling.
 # Adapt placement and API access settings to the cluster. Install this profile alone.

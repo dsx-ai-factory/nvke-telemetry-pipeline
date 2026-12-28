@@ -123,10 +123,13 @@ pushing:
 task license:check
 ```
 
-The first requires the SPDX header on Go, shell, `.tpl`, workflow and Taskfile
-files. The second reads the chart dependencies in `nktp/charts/`, which the
-task fetches first, and fails when a bundled chart's version changes without
-the same change in [nktp/THIRD_PARTY_NOTICES.md](nktp/THIRD_PARTY_NOTICES.md).
+The first requires the NVIDIA SPDX header on Go, shell, `.tpl` and YAML files,
+except the generated NVCB golden outputs, documentation examples and GitHub
+configuration other than workflows. Copy it from a file of the same type; Helm
+templates carry it in a template comment. The second reads the chart dependencies in `nktp/charts/`,
+which the task fetches first, and fails when a bundled chart's version changes
+without the same change in
+[nktp/THIRD_PARTY_NOTICES.md](nktp/THIRD_PARTY_NOTICES.md).
 For a chart version bump, run `task license:update-notices`, review the notices
 diff and rendered chart, then run `task license:check`. Additions or removals of
 bundled charts require a manual notices review.

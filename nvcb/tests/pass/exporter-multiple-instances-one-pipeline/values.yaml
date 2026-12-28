@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # One exporter blueprint can be declared more than once under different names.
 # Each declaration expands independently, into its own scope and boundary connector.
 blueprints:

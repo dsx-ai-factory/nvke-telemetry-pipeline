@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 name: kube-events
 description: |-
   - **Events:** One k6 producer at 10 updates/s for three minutes, retaining 100 Kubernetes Event objects

@@ -1,3 +1,7 @@
+{{- /*
+SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+*/ -}}
 {{- $values := .Values.large_target_metrics -}}
 {{- $allocator := $values.kubernetes.targetAllocator | default dict -}}
 {{- if not (and (kindIs "map" $allocator) (deepEqual $allocator.enabled true)) -}}

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # A receiver blueprint can expose multiple signals.
 # The blueprint must be used in one or more pipelines of each corresponding signal
 # All pipeline IDs are automatically scoped.

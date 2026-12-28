@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # A receiver blueprint can use an extension in its internal config.
 # Extension declarations are automatically scoped, but
 # extension references must be scoped manually using `.scope`.

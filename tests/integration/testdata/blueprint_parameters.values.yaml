@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # Adds an instance of each blueprint with non-default parameters to the node
 # Collector, so TestCollectorConfigValidation validates what each blueprint
 # renders beyond the chart defaults, including otlp_backend, which the defaults

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # An exporter blueprint can be used like a native exporter.
 # A reference to a exporter blueprint is automatically scoped.
 # References to components and pipelines declared within a exporter blueprint are automatically scoped.
