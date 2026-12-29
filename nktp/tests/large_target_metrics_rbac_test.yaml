@@ -10,7 +10,7 @@ tests:
   - it: grants discovery access to the allocator without Secret access
     asserts:
       - hasDocuments:
-          count: 4
+          count: 6
       - equal:
           path: "kind"
           value: "ClusterRole"
@@ -66,3 +66,54 @@ tests:
           path: "roleRef.name"
           value: "nktp-large-target-metrics-scrape-telemetry"
         documentIndex: 3
+
+  - it: grants the Collector read-only pod access for enrichment
+    asserts:
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: [pods]
+              verbs: [get, list, watch]
+        documentIndex: 4
+      - equal:
+          path: metadata.name
+          value: nktp-large-target-metrics-k8s-attributes-nktp
+        documentIndex: 4
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: ClusterRole
+            name: nktp-large-target-metrics-k8s-attributes-nktp
+        documentIndex: 5
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: nktp-large-target-metrics-collector
+              namespace: nktp
+        documentIndex: 5
+
+  - it: binds pod enrichment to a custom Collector account in the release namespace
+    release:
+      namespace: telemetry
+    set:
+      large_target_metrics.kubernetes.serviceAccount: component-scraper
+      large_target_metrics.kubernetes.targetAllocator.serviceAccount: labeled-discovery
+    asserts:
+      - equal:
+          path: metadata.name
+          value: nktp-large-target-metrics-k8s-attributes-telemetry
+        documentIndex: 4
+      - equal:
+          path: roleRef.name
+          value: nktp-large-target-metrics-k8s-attributes-telemetry
+        documentIndex: 5
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: component-scraper
+              namespace: telemetry
+        documentIndex: 5

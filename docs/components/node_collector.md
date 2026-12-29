@@ -168,7 +168,7 @@ Allocators use their own separate service accounts, configured with
 | Collector | Default service account | Chart bindings that follow `kubernetes.serviceAccount` |
 | --- | --- | --- |
 | `daemonset` | `nktp-daemonset-collector` | `get` on `nodes/metrics` and the `/metrics` non-resource URL, plus pod `get/list/watch` |
-| `large_target_metrics` | `nktp-large-target-metrics-collector` | `get` on the `/metrics` non-resource URL |
+| `large_target_metrics` | `nktp-large-target-metrics-collector` | `get` on the `/metrics` non-resource URL, plus pod `get/list/watch` |
 | `cluster_events` | `nktp-cluster-events-collector` | Events `get/list/watch`, and `get/update` on the election Lease |
 | `watchdog` | `nktp-watchdog-collector` | `get` on the Operator's `/metrics`, rendered only when the bundled Operator is enabled with `clusterRole.create` and `manager.metrics.secure` (the defaults) |
 | `gateway_logs`, `gateway_metrics`, `gateway_traces` | `nktp-gateway-<signal>-collector` | None |
