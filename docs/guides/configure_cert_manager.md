@@ -162,9 +162,7 @@ cert-manager reissues a Secret while its Certificate exists, so the Job first wa
 for the Operator's Target Allocator Certificates to be deleted. If they are not, the Job fails and
 `helm uninstall` reports an error.
 
-The same Job deletes the bundled OpenTelemetry Operator's leader-election Lease,
-`9f7554c3.opentelemetry.io`. It does this whichever cert-manager switches are on, after waiting up
-to 60 seconds for the Operator's Pods to exit.
+The Job also deletes the Operator's leader-election Lease once the Operator's Pods exit.
 
 ## Installing NKTP without cert-manager
 
