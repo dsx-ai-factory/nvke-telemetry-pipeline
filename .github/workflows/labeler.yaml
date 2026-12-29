@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Labeler
+
+# Scheduled because pull_request_target runs fail at startup in this repository.
+on:
+  schedule:
+    # Offset from dco-check.yaml, which also changes labels.
+    - cron: '5,35 * * * *'
+  workflow_dispatch: {}
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  label:
+    name: Label Open Pull Requests by Area
+    if: github.repository == 'dsx-ai-factory/nvke-telemetry-pipeline'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: List open pull requests
+        id: open
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          numbers="$(gh api --paginate \
+            "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" --jq '.[].number')"
+          {
+            echo 'numbers<<EOF'
+            echo "${numbers}"
+            echo 'EOF'
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Apply area labels
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          pr-number: ${{ steps.open.outputs.numbers }}
+          # Only removes labels defined in labeler.yml.
+          sync-labels: true
