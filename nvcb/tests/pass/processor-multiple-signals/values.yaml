@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
 # A processor blueprint can define pipelines for multiple signals.
 # Each user pipeline expands the processor list for its matching signal.
 blueprints:
