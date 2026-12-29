@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# A processor blueprint can declare and reference an extension.
+# Extension declarations are automatically scoped and added to service.extensions,
+# while references inside processor config must be scoped manually using .scope.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        extensions:
+          file_storage:
+            directory: /var/lib/otelcol
+
+        processors:
+          batch:
+            storage: file_storage/{{ .scope }}
+
+        pipelines:
+          logs:
+            processors: [batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]
