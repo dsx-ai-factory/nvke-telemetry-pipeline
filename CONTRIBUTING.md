@@ -268,7 +268,10 @@ By making a contribution to this project, I certify that:
 8. Update the documentation in the same pull request when a change alters chart
    defaults, bundled dependencies, or user-visible configuration: the affected
    component's page under `docs/components/`, and `nktp/README.md` when the
-   change touches what it covers.
+   change touches what it covers. When a change needs action from someone
+   upgrading, or would surprise them, also add a note to
+   [docs/upgrading.md](docs/upgrading.md) under `Unreleased changes`. Don't add a
+   version heading; maintainers move the note under one at release.
 9. Keep `nktp/README.md` self-contained. It is packaged into the chart and read
    through `helm show readme` and the chart registry, where links to other files
    do not resolve. It must not link to other documentation, except its closing
