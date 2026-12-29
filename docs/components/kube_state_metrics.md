@@ -91,6 +91,11 @@ Shared `kubernetes` defaults can be overridden under each workload. `resources`,
 configures Pod security, and remaining fields configure the Pod spec.
 Set `serviceAccount` to use an existing account.
 
+The DaemonSet sets `NODE_NAME` from `spec.nodeName` before the configured
+environment variables. If shared or DaemonSet `kubernetes.env` already supplies
+`NODE_NAME`, NKTP keeps that entry in place. Use the same node field and put it
+before any variables that reference `$(NODE_NAME)`.
+
 KSM Pods inherit `priorityClass.name` when non-empty, including when
 `priorityClass.create: false` references an existing class. Override
 `kube-state-metrics.kubernetes.priorityClassName` for all KSM Pods, or set

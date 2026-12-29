@@ -7,6 +7,10 @@ SPDX-License-Identifier: Apache-2.0
 {{- range $name, $group := (include "nktp.ksm.groups" . | fromYaml) -}}
 {{- $k := $group.kubernetes -}}
 {{- $daemon := $group.daemonset -}}
+{{- $injectNodeName := $daemon -}}
+{{- range $k.env -}}
+{{- if eq .name "NODE_NAME" -}}{{- $injectNodeName = false -}}{{- end -}}
+{{- end -}}
 {{- $crs := $group.customResourceState -}}
 {{- $volumes := $k.volumes | default list -}}
 {{- if $crs -}}
@@ -78,7 +82,7 @@ spec:
             {{- end }}
           {{- if or $daemon $k.env }}
           env:
-            {{- if $daemon }}
+            {{- if $injectNodeName }}
             - name: NODE_NAME
               valueFrom:
                 fieldRef:
