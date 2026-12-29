@@ -120,7 +120,6 @@ blueprints:
   exporters:
     otlp_backend:
       version: 0.3.0
-      signalsSupported: [metrics, logs, traces]
       description: |
         Sends a copy of a pipeline's telemetry to an OTLP gRPC backend.
         Parameters:
@@ -152,7 +151,6 @@ blueprints:
           {{- end }}
     otlp_gateway:
       version: 0.2.0
-      signalsSupported: [metrics, logs, traces]
       description: |
         Redacts credentials, then sends each signal to its NKTP gateway over OTLP
         gRPC, with mTLS using the client certificate mounted at
@@ -317,7 +315,6 @@ blueprints:
             exporters: [otlp_grpc]
     otlp_watchdog:
       version: 0.2.0
-      signalsSupported: [metrics, logs, traces]
       description: |
         Sends telemetry to the NKTP watchdog over OTLP gRPC, with mTLS using the
         client certificate mounted at /etc/nktp/internal-tls/client.

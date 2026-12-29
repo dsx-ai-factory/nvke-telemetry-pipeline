@@ -5,7 +5,6 @@ blueprints:
   exporters:
     otlp_watchdog:
       version: 0.2.0
-      signalsSupported: [metrics, logs, traces]
       description: |
         Sends telemetry to the NKTP watchdog over OTLP gRPC, with mTLS using the
         client certificate mounted at /etc/nktp/internal-tls/client.
