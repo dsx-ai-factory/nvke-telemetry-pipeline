@@ -1,0 +1,109 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Chart CI Main Health
+
+# Opens an issue when a chart CI workflow fails on main, and closes it when the
+# workflow passes again. Has a write token, so do not check out code here.
+on:
+  workflow_run:
+    workflows: [NKTP Chart CI, NVCB Chart CI]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+# Prevents duplicate issues. Includes the event so that skipped runs from a
+# fork's main branch do not replace a pending one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.workflow_run.workflow_id }}-${{ github.event.workflow_run.event }}
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Report Main Status
+    if: >-
+      github.repository == 'dsx-ai-factory/nvke-telemetry-pipeline' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open or close the issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const completed = context.payload.workflow_run;
+            const {data} = await github.rest.actions.listWorkflowRuns({
+              ...context.repo, workflow_id: completed.workflow_id,
+              branch: 'main', event: 'push', per_page: 100,
+            });
+
+            // Runs can finish out of order, so use the newest result. The list
+            // can lag behind the event, so include the completed run.
+            const runs = [completed, ...data.workflow_runs].sort((a, b) =>
+              b.run_number - a.run_number || b.run_attempt - a.run_attempt);
+            // GitHub reports job timeouts as cancelled.
+            const failing = ['failure', 'cancelled', 'timed_out', 'startup_failure'];
+            let newest;
+            for (const run of runs) {
+              if (run.conclusion === 'success' || failing.includes(run.conclusion)) {
+                newest = run;
+                break;
+              }
+              // An unfinished re-run may hide a failure, so wait for it.
+              if (run.run_attempt > 1) {
+                core.info(`Waiting for re-run ${run.html_url}; changing nothing.`);
+                return;
+              }
+            }
+            if (!newest) {
+              core.info('No run on main has a verdict yet.');
+              return;
+            }
+
+            const marker = `<!-- chart-ci-main-health:${completed.workflow_id} -->`;
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', creator: 'github-actions[bot]', per_page: 100,
+            });
+            const issue = issues.find(i => !i.pull_request && i.body?.includes(marker));
+            const link = `[${newest.head_sha.slice(0, 7)}](${newest.html_url})`;
+
+            if (newest.conclusion === 'success') {
+              if (!issue) {
+                core.info(`main is passing at ${newest.html_url}`);
+                return;
+              }
+              await github.rest.issues.update({
+                ...context.repo, issue_number: issue.number,
+                state: 'closed', state_reason: 'completed',
+              });
+              await github.rest.issues.createComment({
+                ...context.repo, issue_number: issue.number,
+                body: `Passing again on main at ${link}.`,
+              });
+              core.info(`Closed #${issue.number}`);
+              return;
+            }
+
+            if (issue) {
+              core.info(`Already reported in #${issue.number}`);
+              return;
+            }
+            const file = completed.path.split('/').pop();
+            const history = `${context.payload.repository.html_url}/actions/workflows/${file}` +
+              '?query=branch%3Amain+event%3Apush';
+            const {data: created} = await github.rest.issues.create({
+              ...context.repo,
+              title: `${completed.name} is failing on main`,
+              body: [
+                `The run at ${link} ended in \`${newest.conclusion}\`.`,
+                `Later failures are not added here; see [all runs on main](${history}).`,
+                'This issue closes when the newest run on main passes.',
+                '',
+                marker,
+              ].join('\n'),
+            });
+            core.info(`Opened #${created.number}`);
