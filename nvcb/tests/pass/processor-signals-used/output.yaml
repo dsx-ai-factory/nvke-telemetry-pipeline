@@ -1,0 +1,24 @@
+---
+# Source: test-chart/templates/run.yaml
+exporters:
+  debug: {}
+processors:
+  batch/(prc/dynamic): {}
+receivers:
+  otlp: {}
+service:
+  pipelines:
+    logs:
+      exporters:
+      - debug
+      processors:
+      - batch/(prc/dynamic)
+      receivers:
+      - otlp
+    metrics:
+      exporters:
+      - debug
+      processors:
+      - batch/(prc/dynamic)
+      receivers:
+      - otlp
