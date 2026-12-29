@@ -1,0 +1,29 @@
+# Two instances of the same processor blueprint receive different parameter values.
+# Both are used in the same pipeline, with independently scoped processors expanding in place.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          batch:
+            send_batch_size: {{ .values.batch_size }}
+
+        pipelines:
+          logs:
+            processors: [batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor/a:
+    batch_size: 512
+  blueprint/my_processor/b:
+    batch_size: 1024
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor/a, blueprint/my_processor/b]
+      exporters: [some_exporter]

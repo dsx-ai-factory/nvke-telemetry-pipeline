@@ -1,0 +1,26 @@
+# A processor blueprint declaration can override the template's default values.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          batch:
+            send_batch_size: {{ .values.batch_size | default 1024 }}
+
+        pipelines:
+          logs:
+            processors: [batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor:
+    batch_size: 2048
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

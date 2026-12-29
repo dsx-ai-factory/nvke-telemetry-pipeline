@@ -1,0 +1,13 @@
+# Processor blueprint declaration references an undefined blueprint type.
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/acme/x: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/acme/x]
+      exporters: [some_exporter]

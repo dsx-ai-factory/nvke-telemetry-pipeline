@@ -1,0 +1,21 @@
+---
+# Source: test-chart/templates/run.yaml
+exporters:
+  some_exporter: {}
+processors:
+  batch/(prc/my_processor):
+    send_batch_size: 1024
+  memory_limiter/(prc/my_processor):
+    check_interval: 1s
+receivers:
+  some_receiver: {}
+service:
+  pipelines:
+    logs:
+      exporters:
+      - some_exporter
+      processors:
+      - memory_limiter/(prc/my_processor)
+      - batch/(prc/my_processor)
+      receivers:
+      - some_receiver

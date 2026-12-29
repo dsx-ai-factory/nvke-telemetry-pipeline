@@ -1,0 +1,46 @@
+# A processor blueprint can be used alongside receiver and exporter blueprints in the same pipeline.
+blueprints:
+  receivers:
+    my_receiver:
+      template: |
+        receivers:
+          otlp: {}
+
+        pipelines:
+          logs:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+
+  processors:
+    my_processor:
+      template: |
+        processors:
+          batch: {}
+
+        pipelines:
+          logs:
+            processors: [batch]
+
+  exporters:
+    my_exporter:
+      template: |
+        exporters:
+          debug: {}
+
+        pipelines:
+          logs:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+
+receivers:
+  blueprint/my_receiver: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  blueprint/my_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [blueprint/my_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [blueprint/my_exporter]

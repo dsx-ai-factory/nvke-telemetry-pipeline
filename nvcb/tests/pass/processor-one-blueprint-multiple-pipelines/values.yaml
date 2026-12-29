@@ -1,0 +1,30 @@
+# The same processor blueprint can be referenced by more than one pipeline.
+# Named pipelines (e.g. logs/audit) match on their signal prefix and share the scoped processors.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          batch: {}
+
+        pipelines:
+          logs:
+            processors: [batch]
+
+receivers:
+  some_receiver: {}
+  some_receiver/audit: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]
+    logs/audit:
+      receivers: [some_receiver/audit]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

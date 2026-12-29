@@ -1,0 +1,26 @@
+# A processor blueprint can default a parameter in its template.
+# The declaration passes no parameters, so the template's own default is used.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          batch:
+            send_batch_size: {{ .values.batch_size | default 1024 }}
+
+        pipelines:
+          logs:
+            processors: [batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

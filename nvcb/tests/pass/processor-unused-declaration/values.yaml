@@ -1,0 +1,18 @@
+# Unreferenced processor blueprint declarations are removed without rendering.
+blueprints:
+  processors:
+    unused:
+      template: '{{ fail "unused processor body must not execute" }}'
+receivers:
+  otlp: {}
+processors:
+  batch: {}
+  blueprint/unused: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

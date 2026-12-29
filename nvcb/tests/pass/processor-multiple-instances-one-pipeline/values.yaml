@@ -1,0 +1,26 @@
+# One processor blueprint can be declared more than once under different names.
+# Each declaration expands independently in place, into its own scope.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          batch: {}
+
+        pipelines:
+          logs:
+            processors: [batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor/first: {}
+  blueprint/my_processor/second: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor/first, blueprint/my_processor/second]
+      exporters: [some_exporter]

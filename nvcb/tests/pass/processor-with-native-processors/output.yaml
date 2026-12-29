@@ -1,0 +1,23 @@
+---
+# Source: test-chart/templates/run.yaml
+exporters:
+  some_exporter: {}
+processors:
+  attributes/(prc/my_processor): {}
+  batch: {}
+  memory_limiter: {}
+  transform/(prc/my_processor): {}
+receivers:
+  some_receiver: {}
+service:
+  pipelines:
+    logs:
+      exporters:
+      - some_exporter
+      processors:
+      - memory_limiter
+      - attributes/(prc/my_processor)
+      - transform/(prc/my_processor)
+      - batch
+      receivers:
+      - some_receiver
