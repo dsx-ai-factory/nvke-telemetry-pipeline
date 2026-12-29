@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Declare new areas in labels.yml too.
+# Negated globs only work with all-globs-to-any-file.
+
+area/blueprints:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "blueprints/**"
+          - "tools/package-blueprints/**"
+
+area/chart:
+  - changed-files:
+      - all-globs-to-any-file:
+          - "nktp/**"
+          - "!nktp/dashboards/**"
+          - "!nktp/tests/**"
+          - "!**/*.md"
+
+area/ci:
+  - changed-files:
+      - all-globs-to-any-file:
+          - "{.github,tools}/**"
+          - "!tools/package-blueprints/**"
+
+area/dashboards:
+  - changed-files:
+      - any-glob-to-any-file: "nktp/dashboards/**"
+
+# Documentation-only pull requests.
+area/docs:
+  - changed-files:
+      - any-glob-to-all-files: "{docs/**,**/*.md}"
+
+area/nvcb:
+  - changed-files:
+      - all-globs-to-any-file:
+          - "nvcb/**"
+          - "!**/go.{mod,sum}"
+
+area/tests:
+  - changed-files:
+      - all-globs-to-any-file:
+          - "tests/**"
+          - "!**/go.{mod,sum}"
+      # Only chart unit tests changed.
+      - any-glob-to-all-files: "nktp/tests/**"

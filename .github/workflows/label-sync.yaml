@@ -1,0 +1,103 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+name: Label Sync
+
+# Syncs labels from .github/labels.yml on main. Pull requests only validate.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/labels.yml
+      - .github/labeler.yml
+      - .github/ISSUE_TEMPLATE/**
+      - .github/scripts/label-sync.js
+      - .github/workflows/label-sync.yaml
+  push:
+    branches:
+      - main
+    paths:
+      - .github/labels.yml
+      - .github/scripts/label-sync.js
+      - .github/workflows/label-sync.yaml
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Validate Labels
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # GitHub silently drops an issue form's label if it does not exist.
+      - name: Check that labels in use are declared
+        run: |
+          set -euo pipefail
+          declared="$(yq -r '.[].name' .github/labels.yml)"
+          areas="$(yq -r 'keys | .[]' .github/labeler.yml)"
+          forms="$(yq -N -r '.labels // [] | (select(tag == "!!str") |= split(",")) | .[] | trim' .github/ISSUE_TEMPLATE/*.yml)"
+          status=0
+          while IFS= read -r label; do
+            [[ -n "${label}" ]] || continue
+            if ! grep -Fxq -- "${label}" <<<"${declared}"; then
+              echo "::error file=.github/labels.yml::does not declare a label in use: ${label}"
+              status=1
+            fi
+          done <<<"${areas}"$'\n'"${forms}"
+          exit "${status}"
+
+      - name: Convert labels.yml to JSON
+        run: yq -o=json '.' .github/labels.yml > "${RUNNER_TEMP}/labels.json"
+
+      - name: Validate and show what a merge would change
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const sync = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/label-sync.js`);
+            await sync({ github, context, core, apply: false });
+
+  apply:
+    name: Apply Labels
+    if: >-
+      github.repository == 'dsx-ai-factory/nvke-telemetry-pipeline' &&
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: ${{ github.workflow }}-apply
+      cancel-in-progress: false
+    steps:
+      # Not the pushed commit, so that a re-run does not restore old labels.
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Convert labels.yml to JSON
+        run: yq -o=json '.' .github/labels.yml > "${RUNNER_TEMP}/labels.json"
+
+      - name: Create and update labels
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const sync = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/label-sync.js`);
+            await sync({ github, context, core, apply: true });

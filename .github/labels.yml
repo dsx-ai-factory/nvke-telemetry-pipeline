@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Synced to GitHub by workflows/label-sync.yaml, which never deletes a label.
+
+# Set by the issue forms
+- name: bug
+  color: "d73a4a"
+  description: Something isn't working
+- name: enhancement
+  color: "a2eeef"
+  description: New feature or request
+- name: question
+  color: "d876e3"
+  description: Further information is requested
+
+# Set by hand
+- name: good first issue
+  color: "7057ff"
+  description: Good for newcomers
+- name: help wanted
+  color: "008672"
+  description: Extra attention is needed
+
+# Set by workflows/labeler.yaml
+- name: area/blueprints
+  color: "bfd4f2"
+  description: The blueprints NKTP publishes, and their packaging
+- name: area/chart
+  color: "bfd4f2"
+  description: NKTP chart templates, values, and bundled dependencies
+- name: area/ci
+  color: "bfd4f2"
+  description: CI workflows, GitHub configuration, and release tooling
+- name: area/dashboards
+  color: "bfd4f2"
+  description: Grafana dashboards
+- name: area/docs
+  color: "bfd4f2"
+  description: Documentation-only changes
+- name: area/nvcb
+  color: "bfd4f2"
+  description: The NVCB library chart, its docs, and its tests
+- name: area/tests
+  color: "bfd4f2"
+  description: Integration, e2e, scale, and perf suites, and unit-test-only changes
+
+# Set by workflows/dco-check.yaml
+- name: needs-dco
+  color: "ededed"
+  description: Commits are missing a DCO sign-off
+
+# Set by Dependabot
+- name: dependencies
+  color: "0366d6"
+  description: Pull requests that update a dependency file
+- name: github_actions
+  color: "000000"
+  description: Pull requests that update GitHub Actions code
+- name: go
+  color: "16e2e2"
+  description: Pull requests that update go code
+- name: helm
+  color: "E5F2FC"
+  description: Pull requests that update helm code
