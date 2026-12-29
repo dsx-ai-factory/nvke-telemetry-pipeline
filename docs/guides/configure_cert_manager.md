@@ -156,11 +156,15 @@ Runs a post-delete Helm hook that deletes the Secrets cert-manager left behind. 
 switch adds its own Secrets to the list: `certManager.internalTLS.enabled` for the Collector and
 gateway TLS Secrets, `certManager.targetAllocators.enabled` for the Target Allocator Secrets the
 OpenTelemetry Operator creates, and the Operator's admission webhook certificate for its webhook
-Secret. With every switch off, the list is empty and the hook does not run.
+Secret. With every switch off, the hook deletes no Secrets.
 
 cert-manager reissues a Secret while its Certificate exists, so the Job first waits up to 60 seconds
 for the Operator's Target Allocator Certificates to be deleted. If they are not, the Job fails and
 `helm uninstall` reports an error.
+
+The same Job deletes the bundled OpenTelemetry Operator's leader-election Lease,
+`9f7554c3.opentelemetry.io`. It does this whichever cert-manager switches are on, after waiting up
+to 60 seconds for the Operator's Pods to exit.
 
 ## Installing NKTP without cert-manager
 

@@ -9,7 +9,6 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"helm.sh/helm/v4/pkg/action"
@@ -20,8 +19,6 @@ import (
 	"helm.sh/helm/v4/pkg/getter"
 	"helm.sh/helm/v4/pkg/kube"
 	"helm.sh/helm/v4/pkg/storage/driver"
-	coordinationv1 "k8s.io/api/coordination/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
 	"sigs.k8s.io/e2e-framework/pkg/env"
 	"sigs.k8s.io/e2e-framework/pkg/envconf"
@@ -78,7 +75,7 @@ func (e *Environment) Install() {
 			}
 		}
 		slog.Info("cleaning up any existing deployed chart")
-		if err := e.cleanup(ctx, cfg); err != nil {
+		if err := e.cleanup(); err != nil {
 			return ctx, fmt.Errorf("cleaning up helm chart in target cluster: %w", err)
 		}
 		if err := e.InstallRelease(ctx); err != nil {
@@ -141,8 +138,8 @@ func (e *Environment) UpgradeRelease(ctx context.Context, overlays ...string) er
 	return nil
 }
 
-func (e *Environment) UninstallRelease(ctx context.Context, cfg *envconf.Config) error {
-	return e.cleanup(ctx, cfg)
+func (e *Environment) UninstallRelease() error {
+	return e.cleanup()
 }
 
 func (e *Environment) Uninstall() {
@@ -155,15 +152,14 @@ func (e *Environment) Uninstall() {
 			panic("helm config is not set")
 		}
 		slog.Info("uninstalling chart from target cluster")
-		if err := e.cleanup(ctx, c); err != nil {
+		if err := e.cleanup(); err != nil {
 			return ctx, fmt.Errorf("uninstalling chart: %w", err)
 		}
 		return ctx, nil
 	})
 }
 
-func (e *Environment) cleanup(ctx context.Context, cfg *envconf.Config) error {
-	releaseNamespace := cfg.Namespace()
+func (e *Environment) cleanup() error {
 	uninstall := action.NewUninstall(e.helmcfg)
 	uninstall.Timeout = time.Minute * 5
 	uninstall.WaitStrategy = kube.StatusWatcherStrategy
@@ -171,26 +167,5 @@ func (e *Environment) cleanup(ctx context.Context, cfg *envconf.Config) error {
 	if _, err := uninstall.Run(e.ReleaseName); err != nil {
 		return fmt.Errorf("uninstalling chart: %w", err)
 	}
-	client, err := cfg.NewClient()
-	if err != nil {
-		return fmt.Errorf("creating client for lease cleanup: %w", err)
-	}
-	resources := client.Resources(releaseNamespace)
-	var leases coordinationv1.LeaseList
-	if err := resources.List(ctx, &leases); err != nil {
-		if apierrors.IsNotFound(err) {
-			return nil
-		}
-		return fmt.Errorf("listing leases in %s: %w", releaseNamespace, err)
-	}
-	for _, lease := range leases.Items {
-		if !strings.HasSuffix(lease.Name, ".opentelemetry.io") {
-			continue
-		}
-		if err := resources.Delete(ctx, &lease); err != nil && !apierrors.IsNotFound(err) {
-			return fmt.Errorf("deleting lease %s/%s: %w", releaseNamespace, lease.Name, err)
-		}
-	}
 	return nil
-
 }
