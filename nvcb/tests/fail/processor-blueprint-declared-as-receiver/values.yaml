@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# A blueprint registered as a processor cannot be declared as a receiver.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          batch: {}
+
+        pipelines:
+          logs:
+            processors: [batch]
+
+receivers:
+  blueprint/my_processor/x: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [blueprint/my_processor/x]
+      exporters: [some_exporter]

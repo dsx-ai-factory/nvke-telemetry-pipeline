@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Rendered processor blueprint pipeline processors must be a list, not a map.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          batch: {}
+        pipelines:
+          logs:
+            processors: {}
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

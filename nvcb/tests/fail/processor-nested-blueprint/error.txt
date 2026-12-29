@@ -1,0 +1,1 @@
+nvcb: blueprint "blueprint/my_processor" cannot declare nested blueprint "blueprint/other"

@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Processor blueprint pipelines may only use signal keys: metrics, logs, traces, profiles.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          batch: {}
+        pipelines:
+          logs/custom:
+            processors: [batch]
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

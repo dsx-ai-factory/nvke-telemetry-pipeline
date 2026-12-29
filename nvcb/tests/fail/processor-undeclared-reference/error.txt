@@ -1,0 +1,1 @@
+nvcb: pipeline "logs" references undeclared processor blueprint "blueprint/my_processor"

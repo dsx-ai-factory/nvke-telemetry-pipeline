@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Processor blueprints may only emit top-level keys processors and pipelines.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        receivers:
+          otlp: {}
+        processors:
+          batch: {}
+        pipelines:
+          logs:
+            processors: [batch]
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

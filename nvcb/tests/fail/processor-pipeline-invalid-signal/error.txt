@@ -1,0 +1,1 @@
+nvcb: processor blueprint "blueprint/my_processor" pipeline "logs/custom" must be one of metrics, logs, traces, profiles
