@@ -30,6 +30,10 @@ template: '{{ with .values.a }}{{ toJson . }}{{ end }}{{ .values.b | default "x"
 		"version not semantic":  {definition: "version: 1.0\ndescription: d\ntemplate: t", err: `version "1.0" is not a semantic version`},
 		"unsupported field":     {definition: "version: 1.0.0\ndescription: d\ntemplate: t\nparameters: {}", err: `unsupported field "parameters"`},
 		"template not a string": {definition: "version: 1.0.0\ndescription: d\ntemplate: {a: b}", err: "template must be a string"},
+		"supported signals":     {definition: "version: 1.0.0\ndescription: d\ntemplate: t\nsignalsSupported: [logs, profiles]"},
+		"signals not a list":    {definition: "version: 1.0.0\ndescription: d\ntemplate: t\nsignalsSupported: metrics", err: "signalsSupported must be a list"},
+		"non-string signal":     {definition: "version: 1.0.0\ndescription: d\ntemplate: t\nsignalsSupported: [metrics, true]", err: "signalsSupported must contain only non-empty strings"},
+		"blank signal":          {definition: "version: 1.0.0\ndescription: d\ntemplate: t\nsignalsSupported: [' ']", err: "signalsSupported must contain only non-empty strings"},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
