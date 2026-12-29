@@ -9,7 +9,7 @@ on:
       - main
       - "release/nktp-*"
       - "release/nvcb-*"
-    paths:
+    paths: &paths
       - 'nktp/**'
       - 'nvcb/chart/**'
       - 'blueprints/**'
@@ -22,12 +22,17 @@ on:
       - 'Taskfile.yml'
       - '.github/actions/setup-chart/**'
       - '.github/workflows/nktp-chart-ci.yaml'
+  push:
+    branches:
+      - main
+    paths: *paths
 
 permissions:
   contents: read
 
+# Test every main commit. Only pull requests cancel superseded runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:

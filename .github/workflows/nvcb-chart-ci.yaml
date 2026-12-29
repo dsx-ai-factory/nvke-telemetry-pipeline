@@ -9,12 +9,16 @@ on:
       - main
       - "release/nktp-*"
       - "release/nvcb-*"
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
 
+# Test every main commit. Only pull requests cancel superseded runs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:

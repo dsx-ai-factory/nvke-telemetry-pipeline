@@ -2,8 +2,8 @@
 
 Tests of interactions between NKTP components, local processes, or test services without provisioning a Kubernetes cluster.
 
-The NKTP Chart CI workflow runs this suite on pull requests that change the chart,
-integration tests, or shared test dependencies.
+The NKTP Chart CI workflow runs this suite on pull requests and pushes to `main`
+that change the chart, integration tests, or shared test dependencies.
 
 ## Goals
 
