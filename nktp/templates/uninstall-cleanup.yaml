@@ -3,10 +3,11 @@ SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All 
 SPDX-License-Identifier: Apache-2.0
 */ -}}
 {{- $secrets := include "nktp.certSecrets" . | fromJsonArray }}
-{{- if $secrets }}
+{{- $operatorLease := include "nktp.operatorLease" . }}
+{{- if or $secrets $operatorLease }}
 {{- $taCertificates := include "nktp.taCertificates" . | fromJsonArray }}
-{{- $name := printf "%s-cert-cleanup" (.Release.Name | trunc 40 | trimSuffix "-") }}
-{{- $labels := dict "app.kubernetes.io/name" "nktp-cert-cleanup" "app.kubernetes.io/instance" .Release.Name }}
+{{- $name := printf "%s-uninstall-cleanup" (.Release.Name | trunc 40 | trimSuffix "-") }}
+{{- $labels := dict "app.kubernetes.io/name" "nktp-uninstall-cleanup" "app.kubernetes.io/instance" .Release.Name }}
 {{- /* The release's own RBAC is gone when post-delete hooks run, so the Job brings its own. */}}
 {{- $hook := dict "helm.sh/hook" "post-delete" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded" }}
 apiVersion: v1
@@ -29,16 +30,28 @@ metadata:
   annotations:
     {{- merge (dict "helm.sh/hook-weight" "-10") $hook | toYaml | nindent 4 }}
 rules:
+  {{- with $secrets }}
   - apiGroups: [""]
     resources: [secrets]
     resourceNames:
-      {{- toYaml $secrets | nindent 6 }}
+      {{- toYaml . | nindent 6 }}
     verbs: [get, delete]
+  {{- end }}
   {{- with $taCertificates }}
   - apiGroups: [cert-manager.io]
     resources: [certificates]
     resourceNames:
       {{- toYaml . | nindent 6 }}
+    verbs: [get, list, watch]
+  {{- end }}
+  {{- with $operatorLease }}
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    resourceNames: [{{ . | quote }}]
+    verbs: [get, delete]
+  # Waiting on a label selector lists Pods, which resourceNames cannot restrict.
+  - apiGroups: [""]
+    resources: [pods]
     verbs: [get, list, watch]
   {{- end }}
 ---
@@ -84,8 +97,9 @@ spec:
         fsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
-      {{- with $taCertificates }}
+      {{- if or $taCertificates $operatorLease }}
       initContainers:
+        {{- with $taCertificates }}
         # cert-manager reissues a Secret while its Certificate exists, so wait for the Operator to remove them.
         - name: wait-for-operator-certificates
           image: {{ include "nktp.image" (dict "imageRegistry" $.Values.global.imageRegistry "image" $.Values.namespace.labeling.image) | quote }}
@@ -105,8 +119,30 @@ spec:
               drop: [ALL]
           resources:
             {{- toYaml $.Values.namespace.labeling.resources | nindent 12 }}
+        {{- end }}
+        {{- if $operatorLease }}
+        # A running Operator recreates its Lease, so wait for its Pods to exit.
+        - name: wait-for-operator-pods
+          image: {{ include "nktp.image" (dict "imageRegistry" .Values.global.imageRegistry "image" .Values.namespace.labeling.image) | quote }}
+          command: [kubectl]
+          args:
+            - wait
+            - --namespace={{ .Release.Namespace }}
+            - --for=delete
+            - --timeout=60s
+            - pod
+            - --selector=app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=controller-manager
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml .Values.namespace.labeling.resources | nindent 12 }}
+        {{- end }}
       {{- end }}
       containers:
+        {{- if $secrets }}
         - name: delete-secrets
           image: {{ include "nktp.image" (dict "imageRegistry" .Values.global.imageRegistry "image" .Values.namespace.labeling.image) | quote }}
           command: [kubectl]
@@ -125,4 +161,23 @@ spec:
               drop: [ALL]
           resources:
             {{- toYaml .Values.namespace.labeling.resources | nindent 12 }}
+        {{- end }}
+        {{- with $operatorLease }}
+        - name: delete-operator-lease
+          image: {{ include "nktp.image" (dict "imageRegistry" $.Values.global.imageRegistry "image" $.Values.namespace.labeling.image) | quote }}
+          command: [kubectl]
+          args:
+            - delete
+            - lease.coordination.k8s.io
+            - --namespace={{ $.Release.Namespace }}
+            - --ignore-not-found=true
+            - {{ . | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml $.Values.namespace.labeling.resources | nindent 12 }}
+        {{- end }}
 {{- end }}

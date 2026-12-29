@@ -7,12 +7,14 @@ package e2e
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	batchv1 "k8s.io/api/batch/v1"
+	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -21,10 +23,10 @@ import (
 	"sigs.k8s.io/e2e-framework/pkg/features"
 )
 
-func TestCertificateSecretCleanup(t *testing.T) {
-	var certificateSecrets []string
+func TestUninstallCleanup(t *testing.T) {
+	var certificateSecrets, operatorLeases []string
 
-	f := features.NewWithDescription("CertificateSecretCleanup", "Uninstalling the release deletes its Certificate Secrets").
+	f := features.NewWithDescription("UninstallCleanup", "Uninstalling the release deletes its Certificate Secrets and the Operator's Lease").
 		WithSetup("RecordingCertificateSecrets", func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
 			setupCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 			defer cancel()
@@ -48,11 +50,25 @@ func TestCertificateSecretCleanup(t *testing.T) {
 			}
 			return ctx
 		}).
-		AssessWithDescription("DeletingCertificateSecrets", "Uninstall removes every Certificate Secret",
+		WithSetup("RecordingOperatorLeases", func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
+			setupCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+			defer cancel()
+			// Match on the suffix so that an Operator upgrade that renames the Lease fails this test.
+			var leases coordinationv1.LeaseList
+			require.NoError(t, c.Client().Resources(c.Namespace()).List(setupCtx, &leases), "listing Leases")
+			for _, lease := range leases.Items {
+				if strings.HasSuffix(lease.Name, ".opentelemetry.io") {
+					operatorLeases = append(operatorLeases, lease.Name)
+				}
+			}
+			require.NotEmpty(t, operatorLeases, "the Operator should hold a Lease before the release is uninstalled")
+			return ctx
+		}).
+		AssessWithDescription("DeletingLeftoverResources", "Uninstall removes every Certificate Secret and the Operator's Lease",
 			func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
 				uninstallCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
 				defer cancel()
-				require.NoError(t, testenv.UninstallRelease(uninstallCtx, c), "uninstalling the release")
+				require.NoError(t, testenv.UninstallRelease(), "uninstalling the release")
 
 				r := c.Client().Resources(c.Namespace())
 				for _, name := range certificateSecrets {
@@ -61,8 +77,14 @@ func TestCertificateSecretCleanup(t *testing.T) {
 					assert.True(t, apierrors.IsNotFound(err), "Secret %s should be deleted by uninstall, got: %v", name, err)
 				}
 
+				for _, name := range operatorLeases {
+					var lease coordinationv1.Lease
+					err := r.Get(uninstallCtx, name, c.Namespace(), &lease)
+					assert.True(t, apierrors.IsNotFound(err), "Lease %s should be deleted by uninstall, got: %v", name, err)
+				}
+
 				var job batchv1.Job
-				err := r.Get(uninstallCtx, testenv.ReleaseName+"-cert-cleanup", c.Namespace(), &job)
+				err := r.Get(uninstallCtx, testenv.ReleaseName+"-uninstall-cleanup", c.Namespace(), &job)
 				assert.True(t, apierrors.IsNotFound(err), "the successful cleanup Job should be removed, got: %v", err)
 				return ctx
 			}).

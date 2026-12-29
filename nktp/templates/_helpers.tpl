@@ -274,3 +274,11 @@ so the name must not contain a double quote or a backslash.
 {{- end -}}
 {{- $secrets | toJson -}}
 {{- end -}}
+
+{{/* The operator hardcodes this lease name as of 0.162.0. */}}
+{{- define "nktp.operatorLease" -}}
+{{- $operator := dig "opentelemetry-kube-stack" "opentelemetry-operator" (dict) .Values.AsMap -}}
+{{- if and (dig "enabled" true $operator) (dig "manager" "leaderElection" "enabled" true $operator) -}}
+9f7554c3.opentelemetry.io
+{{- end -}}
+{{- end -}}

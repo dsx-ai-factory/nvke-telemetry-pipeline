@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-suite: cert-manager Secret cleanup
+suite: uninstall cleanup
 release:
   name: nktp
   namespace: custom-telemetry
 templates:
-  - templates/cert-cleanup.yaml
+  - templates/uninstall-cleanup.yaml
 tests:
   - it: renders post-delete RBAC and a Job by default
     asserts:
@@ -127,14 +127,29 @@ tests:
     set:
       certManager.targetAllocators.enabled: false
     asserts:
-      - notExists:
+      - lengthEqual:
           path: spec.template.spec.initContainers
+          count: 1
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: wait-for-operator-pods
         documentSelector:
           path: kind
           value: Job
       - lengthEqual:
           path: rules
-          count: 1
+          count: 3
+        documentSelector:
+          path: kind
+          value: Role
+      - notContains:
+          path: rules
+          any: true
+          content:
+            apiGroups: [cert-manager.io]
         documentSelector:
           path: kind
           value: Role
@@ -199,11 +214,112 @@ tests:
       - notContains:
           path: rules[0].resourceNames
           content: nktp-operator-controller-manager-service-cert
-  - it: renders nothing when every cert-manager switch is disabled
+  - it: deletes only the Operator's Lease by name
+    documentSelector:
+      path: kind
+      value: Role
+    asserts:
+      - contains:
+          path: rules
+          content:
+            apiGroups: [coordination.k8s.io]
+            resources: [leases]
+            resourceNames: [9f7554c3.opentelemetry.io]
+            verbs: [get, delete]
+      - contains:
+          path: rules
+          content:
+            apiGroups: [""]
+            resources: [pods]
+            verbs: [get, list, watch]
+  - it: waits for this release's Operator Pods to exit before deleting the Lease
+    release:
+      name: telemetry
+      namespace: custom-telemetry
+    documentSelector:
+      path: kind
+      value: Job
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[1].args
+          value:
+            - wait
+            - --namespace=custom-telemetry
+            - --for=delete
+            - --timeout=60s
+            - pod
+            - --selector=app.kubernetes.io/instance=telemetry,app.kubernetes.io/component=controller-manager
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value:
+            - delete
+            - lease.coordination.k8s.io
+            - --namespace=custom-telemetry
+            - --ignore-not-found=true
+            - 9f7554c3.opentelemetry.io
+  - it: still deletes the Lease when every cert-manager switch is disabled
     set:
       certManager.internalTLS.enabled: false
       certManager.targetAllocators.enabled: false
       opentelemetry-kube-stack.opentelemetry-operator.admissionWebhooks.certManager.enabled: false
+    asserts:
+      - lengthEqual:
+          path: rules
+          count: 2
+        documentSelector:
+          path: kind
+          value: Role
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 1
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: delete-operator-lease
+        documentSelector:
+          path: kind
+          value: Job
+  - it: leaves out the Lease when the bundled Operator is disabled
+    set:
+      opentelemetry-kube-stack.opentelemetry-operator.enabled: false
+    asserts: &noLease
+      - notContains:
+          path: rules
+          any: true
+          content:
+            apiGroups: [coordination.k8s.io]
+        documentSelector:
+          path: kind
+          value: Role
+      - lengthEqual:
+          path: spec.template.spec.initContainers
+          count: 1
+        documentSelector:
+          path: kind
+          value: Job
+      - lengthEqual:
+          path: spec.template.spec.containers
+          count: 1
+        documentSelector:
+          path: kind
+          value: Job
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: delete-secrets
+        documentSelector:
+          path: kind
+          value: Job
+  - it: leaves out the Lease when the Operator does not elect a leader
+    set:
+      opentelemetry-kube-stack.opentelemetry-operator.manager.leaderElection.enabled: false
+    asserts: *noLease
+  - it: renders nothing when every cert-manager switch and the Operator are disabled
+    set:
+      certManager.internalTLS.enabled: false
+      certManager.targetAllocators.enabled: false
+      opentelemetry-kube-stack.opentelemetry-operator.enabled: false
     asserts:
       - hasDocuments:
           count: 0
@@ -216,4 +332,10 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.containers[0].image
+          value: mirror.example.com/kubectl:v1.35.11
+      - equal:
+          path: spec.template.spec.containers[1].image
+          value: mirror.example.com/kubectl:v1.35.11
+      - equal:
+          path: spec.template.spec.initContainers[1].image
           value: mirror.example.com/kubectl:v1.35.11
