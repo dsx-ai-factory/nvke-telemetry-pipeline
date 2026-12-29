@@ -14,6 +14,7 @@ SPDX-License-Identifier: Apache-2.0
 {{- $sidecar := $workload.sidecar | default dict -}}
 {{- $_ := set $sidecar "kubernetes" ($sidecar.kubernetes | default dict) -}}
 
+{{- include "nktp.builder.omitAutoscaledReplicas" (dict "target" $spec "defaultReplicas" 2) -}}
 {{- include "nktp.builder.withPriorityClass" (dict "target" $spec "root" $) -}}
 {{- include "nktp.builder.withImagePullSecrets" (dict "target" $spec "root" $) -}}
 {{- include "nktp.builder.withTargetAllocator" (dict "target" $spec "root" $) -}}

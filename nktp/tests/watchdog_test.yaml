@@ -40,9 +40,8 @@ tests:
       - equal:
           path: spec.upgradeStrategy
           value: automatic
-      - equal:
+      - notExists:
           path: spec.replicas
-          value: 2
       - equal:
           path: spec.autoscaler
           value:
@@ -449,9 +448,8 @@ tests:
       - equal:
           path: spec.imagePullSecrets
           value: []
-      - equal:
+      - notExists:
           path: spec.replicas
-          value: 6
       - equal:
           path: spec.resources
           value:

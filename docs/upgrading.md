@@ -8,6 +8,26 @@ When an upgrade changes bundled CRDs, review the relevant versions in the
 or [Prometheus Operator changelog](https://github.com/prometheus-operator/prometheus-operator/blob/main/CHANGELOG.md)
 and complete any required migrations before applying those CRDs.
 
+## Autoscaled Collectors hand replica counts to the HPA
+
+On the first upgrade from a chart that set `spec.replicas` for autoscaled
+Collectors, Helm can remove the field. The Collector CRD defaults an omitted
+count to one. The Operator still sizes the workload at or above
+`autoscaler.minReplicas` when it is set. If the workload is running above that
+minimum, removing the field can reduce capacity to the minimum until the
+Horizontal Pod Autoscaler (HPA) scales it again.
+
+Before upgrading, check the current replica count and HPA health for each
+affected Collector. To preserve its current capacity during the handoff,
+temporarily set `<component>.kubernetes.autoscaler.minReplicas` to the live
+count and keep `maxReplicas` at or above that value. Restore the normal
+minimum after the upgrade and check that the HPA is managing the workload.
+
+A server-side upgrade can remove the field if Helm still owns it. A client-side
+upgrade can reset a count that the HPA already changed. Rolling back to a chart
+that sets the field can conflict with the HPA or restore the previous fixed
+count. Check field ownership and available capacity before rolling back.
+
 ## Cluster-wide Secret access is opt-in
 
 `targetAllocatorClusterSecretAccess` defaults to `false`. Existing node allocator
