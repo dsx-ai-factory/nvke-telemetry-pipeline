@@ -119,12 +119,12 @@ targetallocator_image:
 blueprints:
   exporters:
     otlp_backend:
-      version: 0.2.0
+      version: 0.3.0
+      signalsSupported: [metrics, logs, traces]
       description: |
         Sends a copy of a pipeline's telemetry to an OTLP gRPC backend.
         Parameters:
           endpoint (required): the backend's host:port.
-          signal (required): logs, metrics, or traces, matching the pipeline that uses it.
           headers (optional): request headers, such as {authorization: "Bearer ${env:TOKEN}"}.
           tls, retry_on_failure, sending_queue (optional): passed to the exporter unchanged.
       template: |
@@ -144,11 +144,15 @@ blueprints:
             sending_queue: {{ toJson . }}
             {{- end }}
         pipelines:
-          {{ required "otlp_backend: signal is required" .values.signal }}:
-            receivers: [{{ .forward }}]
+          {{- $forward := .forward }}
+          {{- range .signalsUsed }}
+          {{ . }}:
+            receivers: [{{ $forward }}]
             exporters: [otlp_grpc]
+          {{- end }}
     otlp_gateway:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [metrics, logs, traces]
       description: |
         Redacts credentials, then sends each signal to its NKTP gateway over OTLP
         gRPC, with mTLS using the client certificate mounted at
@@ -156,7 +160,6 @@ blueprints:
         Use it in a pipeline of each signal it sends.
         Parameters:
           queue_size (required): bytes per signal in the in-memory sending queue.
-          signals (optional): the signals it sends, any of logs, metrics, and traces. Defaults to all three.
           num_consumers (optional): concurrent exports per signal. Defaults to 32.
           tls (optional): replaces the default mTLS settings, such as {insecure: true}.
           blocked_key_patterns (optional): patterns for attribute keys whose values are redacted. Defaults to credential_keys.
@@ -197,7 +200,7 @@ blueprints:
               - {{ toJson . }}
               {{- end }}
         exporters:
-          {{- range ($values.signals | default (list "metrics" "logs" "traces")) }}
+          {{- range .signalsUsed }}
           otlp_grpc/{{ . }}:
             endpoint: dns:///nktp-gateway-{{ . }}-collector-headless:4317
             balancer_name: round_robin
@@ -226,14 +229,15 @@ blueprints:
           {{- end }}
         pipelines:
           {{- $forward := .forward }}
-          {{- range ($values.signals | default (list "metrics" "logs" "traces")) }}
+          {{- range .signalsUsed }}
           {{ . }}:
             receivers: [{{ $forward }}]
             processors: [redaction/basic_v1]
             exporters: [otlp_grpc/{{ . }}]
           {{- end }}
     otlp_trace_router:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [traces]
       description: |
         Redacts credentials, then sends traces to the NKTP trace router over OTLP
         gRPC, with mTLS using the client certificate mounted at
@@ -312,14 +316,14 @@ blueprints:
             processors: [redaction/basic_v1]
             exporters: [otlp_grpc]
     otlp_watchdog:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [metrics, logs, traces]
       description: |
         Sends telemetry to the NKTP watchdog over OTLP gRPC, with mTLS using the
         client certificate mounted at /etc/nktp/internal-tls/client.
         Use it in a pipeline of each signal it sends.
         Parameters:
           queue_size (required): bytes per signal in the in-memory sending queue.
-          signals (optional): the signals it sends, any of logs, metrics, and traces. Defaults to all three.
           block_on_overflow (optional): when the queue is full, wait for space instead of refusing new data. Defaults to false.
           tls (optional): replaces the default mTLS settings, such as {insecure: true}.
       template: |
@@ -349,13 +353,14 @@ blueprints:
                 flush_timeout: 1s
         pipelines:
           {{- $forward := .forward }}
-          {{- range (.values.signals | default (list "metrics" "logs" "traces")) }}
+          {{- range .signalsUsed }}
           {{ . }}:
             receivers: [{{ $forward }}]
             exporters: [otlp_grpc]
           {{- end }}
     service_graph:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [traces]
       description: |
         Builds service graph metrics from a traces pipeline and sends them to an OTLP gRPC endpoint.
         Use it only where all spans of a trace reach the same Collector.
@@ -391,7 +396,8 @@ blueprints:
             processors: [resource]
             exporters: [otlp_grpc]
     tail_sampling:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [traces]
       description: |
         Samples whole traces and sends the kept traces to an OTLP gRPC endpoint.
         Use it only where all spans of a trace reach the same Collector.
@@ -421,7 +427,8 @@ blueprints:
             exporters: [otlp_grpc]
   receivers:
     host_logs:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [logs]
       description: |
         Reads the node's journal and its authentication, auditd, and Kubernetes API
         audit log files, and sets each record's service.name and nvidia.telemetry.class
@@ -504,7 +511,8 @@ blueprints:
               {{- end }}
             exporters: [{{ .forward }}]
     kubelet_metrics:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [metrics]
       description: |
         Scrapes the local kubelet over HTTPS, authenticating with the Pod's service
         account token, which needs read access to nodes/metrics. Reads the kubelet's
@@ -613,7 +621,8 @@ blueprints:
             receivers: [prometheus]
             exporters: [{{ .forward }}]
     nktp_component_logs:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [logs]
       description: |
         Reads the logs of NKTP's Operator and Target Allocators on the node and sets
         each record's service.name and service.instance.id from its Pod. Requires the
@@ -654,7 +663,8 @@ blueprints:
             processors: [transform]
             exporters: [{{ .forward }}]
     pod_logs:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [logs]
       description: |
         Reads container logs from /var/log/pods on the node, parses their container
         format and Pod metadata, and sets nvidia.telemetry.class to k8s.control_plane
@@ -3036,7 +3046,6 @@ daemonset:
         blueprint/otlp_gateway:
           queue_size: 67108864 # 64MiB for each signal, including in-flight payloads.
         blueprint/otlp_watchdog:
-          signals: [logs]
           block_on_overflow: true
           queue_size: 1048576
       service:
@@ -3387,7 +3396,6 @@ large_target_metrics:
             flush_timeout: 200ms # Must be positive. Unused when min_size is 0.
       exporters:
         blueprint/otlp_gateway:
-          signals: [metrics]
           queue_size: 134217728 # 128MiB serialized after queue_batch splits each scrape.
       service:
         extensions: [health_check]
@@ -3707,7 +3715,6 @@ nodeless_metrics:
             flush_timeout: 200ms # Must be positive. Unused when min_size is 0.
       exporters:
         blueprint/otlp_gateway:
-          signals: [metrics]
           queue_size: 33554432 # 32MiB to absorb temporary export stalls.
           num_consumers: 4
       service:
@@ -3953,7 +3960,6 @@ cluster_events:
           spike_limit_percentage: 25 # Subtract from hard threshold for soft refusal at 55% (281.6Mi).
       exporters:
         blueprint/otlp_gateway:
-          signals: [logs]
           queue_size: 16777216 # One 16MiB logs queue, including in-flight payloads.
       service:
         extensions: [health_check, k8s_leader_elector]

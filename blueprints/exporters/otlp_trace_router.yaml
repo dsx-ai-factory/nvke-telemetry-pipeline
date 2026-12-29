@@ -4,7 +4,8 @@
 blueprints:
   exporters:
     otlp_trace_router:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [traces]
       description: |
         Redacts credentials, then sends traces to the NKTP trace router over OTLP
         gRPC, with mTLS using the client certificate mounted at

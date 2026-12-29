@@ -4,12 +4,12 @@
 blueprints:
   exporters:
     otlp_backend:
-      version: 0.2.0
+      version: 0.3.0
+      signalsSupported: [metrics, logs, traces]
       description: |
         Sends a copy of a pipeline's telemetry to an OTLP gRPC backend.
         Parameters:
           endpoint (required): the backend's host:port.
-          signal (required): logs, metrics, or traces, matching the pipeline that uses it.
           headers (optional): request headers, such as {authorization: "Bearer ${env:TOKEN}"}.
           tls, retry_on_failure, sending_queue (optional): passed to the exporter unchanged.
       template: |
@@ -29,6 +29,9 @@ blueprints:
             sending_queue: {{ toJson . }}
             {{- end }}
         pipelines:
-          {{ required "otlp_backend: signal is required" .values.signal }}:
-            receivers: [{{ .forward }}]
+          {{- $forward := .forward }}
+          {{- range .signalsUsed }}
+          {{ . }}:
+            receivers: [{{ $forward }}]
             exporters: [otlp_grpc]
+          {{- end }}

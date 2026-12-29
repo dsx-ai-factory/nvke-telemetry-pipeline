@@ -34,7 +34,6 @@ tests:
     template: templates/gateway-logs.yaml
     set:
       gateway_logs.otelcol.config.exporters.blueprint/otlp_backend:
-        signal: logs
         endpoint: lgtm:4317
         tls: &tls
           insecure: true
@@ -78,7 +77,6 @@ tests:
     set:
       gateway_logs.sidecar.otelcol.config.exporters.blueprint/otlp_backend:
         endpoint: sidecar.example.com:4317
-        signal: traces
       gateway_logs.sidecar.otelcol.config.service.pipelines.traces.exporters: [blueprint/otlp_backend]
     asserts:
       - matchRegex:
