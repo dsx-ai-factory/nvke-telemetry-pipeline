@@ -3876,6 +3876,33 @@ matches the snapshot with default values:
         name: nktp-large-target-metrics-collector
         namespace: NAMESPACE
   81: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: nktp-large-target-metrics-k8s-attributes-NAMESPACE
+    rules:
+      - apiGroups:
+          - ""
+        resources:
+          - pods
+        verbs:
+          - get
+          - list
+          - watch
+  82: |
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: nktp-large-target-metrics-k8s-attributes-NAMESPACE
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: nktp-large-target-metrics-k8s-attributes-NAMESPACE
+    subjects:
+      - kind: ServiceAccount
+        name: nktp-large-target-metrics-collector
+        namespace: NAMESPACE
+  83: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:
@@ -3929,6 +3956,27 @@ matches the snapshot with default values:
           health_check:
             endpoint: 0.0.0.0:13133
         processors:
+          k8s_attributes:
+            extract:
+              metadata:
+                - k8s.namespace.name
+                - k8s.pod.name
+                - k8s.pod.uid
+                - k8s.node.name
+                - k8s.deployment.name
+                - k8s.statefulset.name
+                - k8s.daemonset.name
+                - k8s.job.name
+                - k8s.cronjob.name
+                - k8s.replicaset.name
+                - k8s.container.name
+                - container.id
+                - container.image.name
+                - container.image.tags
+            pod_association:
+              - sources:
+                  - from: resource_attribute
+                    name: k8s.pod.uid
           memory_limiter:
             check_interval: 500ms
             limit_percentage: 80
@@ -3970,6 +4018,7 @@ matches the snapshot with default values:
                 - forward/exp/otlp_gateway
               processors:
                 - memory_limiter
+                - k8s_attributes
                 - queue_batch
               receivers:
                 - prometheus
@@ -4183,7 +4232,7 @@ matches the snapshot with default values:
               - key: ca.crt
                 path: ca.crt
             secretName: nktp-large-target-metrics-client-tls
-  82: |
+  84: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -4197,7 +4246,7 @@ matches the snapshot with default values:
         nktp.nvidia.io/release-namespace: NAMESPACE
       name: RELEASE-NAME-ns-labels-7518b1b9
       namespace: NAMESPACE
-  83: |
+  85: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -4220,7 +4269,7 @@ matches the snapshot with default values:
         verbs:
           - get
           - patch
-  84: |
+  86: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -4241,7 +4290,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: RELEASE-NAME-ns-labels-7518b1b9
         namespace: NAMESPACE
-  85: |
+  87: |
     apiVersion: batch/v1
     kind: Job
     metadata:
@@ -4305,7 +4354,7 @@ matches the snapshot with default values:
           volumes:
             - emptyDir: {}
               name: tmp
-  86: |
+  88: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRole
     metadata:
@@ -4350,7 +4399,7 @@ matches the snapshot with default values:
           - get
           - list
           - watch
-  87: |
+  89: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -4363,7 +4412,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-nodeless-metrics-targetallocator
         namespace: NAMESPACE
-  88: |
+  90: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:
@@ -4668,14 +4717,14 @@ matches the snapshot with default values:
               - key: ca.crt
                 path: ca.crt
             secretName: nktp-nodeless-metrics-client-tls
-  89: |
+  91: |
     apiVersion: v1
     automountServiceAccountToken: false
     kind: ServiceAccount
     metadata:
       name: lgtm
       namespace: NAMESPACE
-  90: |
+  92: |
     apiVersion: v1
     data:
       nktp.yaml: |
@@ -4693,7 +4742,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-provider
       namespace: NAMESPACE
-  91: |
+  93: |
     apiVersion: v1
     data:
       nktp-cluster-events.json: |
@@ -5270,7 +5319,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-cluster-events
       namespace: NAMESPACE
-  92: |
+  94: |
     apiVersion: v1
     data:
       nktp-daemonset.json: |
@@ -6021,7 +6070,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-daemonset
       namespace: NAMESPACE
-  93: |
+  95: |
     apiVersion: v1
     data:
       nktp-dependencies.json: |
@@ -7325,7 +7374,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-dependencies
       namespace: NAMESPACE
-  94: |
+  96: |
     apiVersion: v1
     data:
       nktp-gateway-logs.json: |
@@ -7833,7 +7882,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-gateway-logs
       namespace: NAMESPACE
-  95: |
+  97: |
     apiVersion: v1
     data:
       nktp-gateway-metrics.json: |
@@ -8341,7 +8390,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-gateway-metrics
       namespace: NAMESPACE
-  96: |
+  98: |
     apiVersion: v1
     data:
       nktp-gateway-traces.json: |
@@ -8849,7 +8898,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-gateway-traces
       namespace: NAMESPACE
-  97: |
+  99: |
     apiVersion: v1
     data:
       nktp-health.json: |
@@ -13390,7 +13439,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-health
       namespace: NAMESPACE
-  98: |
+  100: |
     apiVersion: v1
     data:
       nktp-large-target-metrics.json: |
@@ -15008,7 +15057,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-large-target-metrics
       namespace: NAMESPACE
-  99: |
+  101: |
     apiVersion: v1
     data:
       nktp-nodeless-metrics.json: |
@@ -15841,7 +15890,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-nodeless-metrics
       namespace: NAMESPACE
-  100: |
+  102: |
     apiVersion: v1
     data:
       nktp-operator.json: |
@@ -15962,7 +16011,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-operator
       namespace: NAMESPACE
-  101: |
+  103: |
     apiVersion: v1
     data:
       nktp-trace-processor.json: |
@@ -16590,7 +16639,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-trace-processor
       namespace: NAMESPACE
-  102: |
+  104: |
     apiVersion: v1
     data:
       nktp-trace-router.json: |
@@ -17214,7 +17263,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-trace-router
       namespace: NAMESPACE
-  103: |
+  105: |
     apiVersion: v1
     data:
       nktp-watchdog.json: |
@@ -18123,7 +18172,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-nktp-watchdog
       namespace: NAMESPACE
-  104: |
+  106: |
     apiVersion: v1
     data:
       otel-lgtm-health.json: |
@@ -18188,7 +18237,7 @@ matches the snapshot with default values:
     metadata:
       name: lgtm-dashboard-otel-lgtm-health
       namespace: NAMESPACE
-  105: |
+  107: |
     apiVersion: v1
     kind: Service
     metadata:
@@ -18214,7 +18263,7 @@ matches the snapshot with default values:
           targetPort: 4318
       selector:
         app: lgtm
-  106: |
+  108: |
     apiVersion: apps/v1
     kind: Deployment
     metadata:
@@ -18321,7 +18370,7 @@ matches the snapshot with default values:
               name: p8s-storage
             - emptyDir: {}
               name: pyroscope-storage
-  107: |
+  109: |
     apiVersion: scheduling.k8s.io/v1
     description: Prioritizes NKTP telemetry below Kubernetes system-critical Pods.
     globalDefault: false
@@ -18330,7 +18379,7 @@ matches the snapshot with default values:
       name: nktp-telemetry-critical
     preemptionPolicy: PreemptLowerPriority
     value: 1000000000
-  108: |
+  110: |
     apiVersion: v1
     kind: ServiceAccount
     metadata:
@@ -18343,7 +18392,7 @@ matches the snapshot with default values:
         app.kubernetes.io/name: nktp-uninstall-cleanup
       name: RELEASE-NAME-uninstall-cleanup
       namespace: NAMESPACE
-  109: |
+  111: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: Role
     metadata:
@@ -18432,7 +18481,7 @@ matches the snapshot with default values:
           - get
           - list
           - watch
-  110: |
+  112: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: RoleBinding
     metadata:
@@ -18453,7 +18502,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: RELEASE-NAME-uninstall-cleanup
         namespace: NAMESPACE
-  111: |
+  113: |
     apiVersion: batch/v1
     kind: Job
     metadata:
@@ -18615,7 +18664,7 @@ matches the snapshot with default values:
             seccompProfile:
               type: RuntimeDefault
           serviceAccountName: RELEASE-NAME-uninstall-cleanup
-  112: |
+  114: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
     metadata:
@@ -18628,7 +18677,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-watchdog-collector
         namespace: NAMESPACE
-  113: |
+  115: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: Role
     metadata:
@@ -18652,7 +18701,7 @@ matches the snapshot with default values:
           - get
           - list
           - watch
-  114: |
+  116: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: RoleBinding
     metadata:
@@ -18666,7 +18715,7 @@ matches the snapshot with default values:
       - kind: ServiceAccount
         name: nktp-watchdog-targetallocator
         namespace: NAMESPACE
-  115: |
+  117: |
     apiVersion: opentelemetry.io/v1beta1
     kind: OpenTelemetryCollector
     metadata:

@@ -34,6 +34,21 @@ Collector Pods inherit `priorityClass.name`; override
 `large_target_metrics.kubernetes.priorityClassName` to use another class or `""`
 to opt out, without changing the separate Target Allocator's priority.
 
+## Kubernetes metadata
+
+The `k8s_attributes` processor provides the enrichment described under
+[node Collector metadata](node_collector.md#kubernetes-metadata), but watches
+pods across all nodes and associates metrics only by the target's `k8s.pod.uid`.
+Targets without a matching UID pass through without enrichment.
+
+The Collector's service account receives cluster-wide pod `get/list/watch`
+permissions. The binding follows `large_target_metrics.kubernetes.serviceAccount`,
+independently of the Target Allocator's account.
+
+Retain `k8s_attributes` when overriding
+`large_target_metrics.otelcol.config.service.pipelines.metrics.processors`.
+The default order is `[memory_limiter, k8s_attributes, queue_batch]`.
+
 ## Sizing large scrapes
 
 A `queue_batch` processor splits scrapes before queue admission. The memory limiter

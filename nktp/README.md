@@ -350,6 +350,8 @@ receiver's `otelcol.config`.
 - **Large scrape responses:** label the monitor
   `nktp.nvidia.io/large-target: "true"` to scrape it from the large-target pool,
   which reserves more memory per scrape, instead of the node collector.
+  This pool enriches pod-backed targets with Kubernetes metadata using the
+  target's `k8s.pod.uid`.
 - **Probes and targets without a node:** the node collector only scrapes
   targets on its own node, so the nodeless pool scrapes Probes and static
   ScrapeConfigs, with no label needed. Set `blackbox-exporter.enabled: true` to install a

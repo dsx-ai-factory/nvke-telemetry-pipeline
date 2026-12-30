@@ -3381,6 +3381,28 @@ large_target_metrics:
           check_interval: 500ms # Poll Go heap Alloc. Bursts can allocate between checks.
           limit_percentage: 80 # Hard heap threshold is 9.6Gi, leaving 2.4Gi below the container cap.
           spike_limit_percentage: 15 # Reserve 1.8Gi for spikes. Soft refusal threshold is 65% (7.8Gi).
+        k8s_attributes:
+          # Assigned scrape targets can run on any node. Associate only by target identity.
+          pod_association:
+            - sources:
+                - from: resource_attribute
+                  name: k8s.pod.uid
+          extract:
+            metadata:
+              - k8s.namespace.name
+              - k8s.pod.name
+              - k8s.pod.uid
+              - k8s.node.name
+              - k8s.deployment.name
+              - k8s.statefulset.name
+              - k8s.daemonset.name
+              - k8s.job.name
+              - k8s.cronjob.name
+              - k8s.replicaset.name
+              - k8s.container.name
+              - container.id
+              - container.image.name
+              - container.image.tags
         queue_batch: # Its default queue counts requests, so a whole scrape enters and leaves in pieces.
           wait_for_result: true # Wait until every piece reaches the exporter, so refusals reach the receiver.
           batch:
@@ -3423,7 +3445,7 @@ large_target_metrics:
         pipelines:
           metrics:
             receivers: [prometheus]
-            processors: [memory_limiter, queue_batch]
+            processors: [memory_limiter, k8s_attributes, queue_batch]
             exporters: [blueprint/otlp_gateway]
   # Native sidecar for this workload's own telemetry. It buffers through outages,
   # keeps only error and slow traces, and exports over gRPC to nktp-watchdog-collector:4317.
