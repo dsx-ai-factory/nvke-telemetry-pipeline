@@ -49,7 +49,9 @@ Implementations ignore fields they do not use.
 
 **Why:** users choose which version of a blueprint they use and when to move to
 a newer one, and a new major version tells them their configuration may need to
-change. Newer blueprint files still work with older implementations.
+change. Ignoring unused definition fields lets blueprints carry new metadata
+without breaking older implementations (templates that rely on newer NVCB
+features still require an implementation that supports them).
 
 ## Templates use a short list of functions
 
