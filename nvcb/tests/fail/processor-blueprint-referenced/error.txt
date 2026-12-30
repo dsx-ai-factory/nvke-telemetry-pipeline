@@ -1,1 +1,0 @@
-nvcb: pipeline "logs" references blueprint "blueprint/some_proc/x"

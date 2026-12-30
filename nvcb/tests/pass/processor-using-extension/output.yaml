@@ -1,0 +1,23 @@
+---
+# Source: test-chart/templates/run.yaml
+exporters:
+  some_exporter: {}
+extensions:
+  file_storage/(prc/my_processor):
+    directory: /var/lib/otelcol
+processors:
+  queue_batch/(prc/my_processor):
+    storage: file_storage/(prc/my_processor)
+receivers:
+  some_receiver: {}
+service:
+  extensions:
+  - file_storage/(prc/my_processor)
+  pipelines:
+    logs:
+      exporters:
+      - some_exporter
+      processors:
+      - queue_batch/(prc/my_processor)
+      receivers:
+      - some_receiver

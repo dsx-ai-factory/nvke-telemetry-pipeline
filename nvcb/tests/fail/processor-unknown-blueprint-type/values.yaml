@@ -1,15 +1,16 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-# A blueprint cannot be declared under processors.
+# Processor blueprint declaration references an undefined blueprint type.
 receivers:
   some_receiver: {}
 processors:
-  blueprint/some_proc/x: {}
+  blueprint/acme/x: {}
 exporters:
   some_exporter: {}
 service:
   pipelines:
     logs:
       receivers: [some_receiver]
+      processors: [blueprint/acme/x]
       exporters: [some_exporter]

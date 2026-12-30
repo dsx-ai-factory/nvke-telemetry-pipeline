@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# The same processor blueprint can be referenced by more than one pipeline.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          queue_batch: {}
+
+        pipelines:
+          logs:
+            processors: [queue_batch]
+
+receivers:
+  some_receiver: {}
+  some_receiver/audit: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]
+    logs/audit:
+      receivers: [some_receiver/audit]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

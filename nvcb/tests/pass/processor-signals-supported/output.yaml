@@ -1,0 +1,17 @@
+---
+# Source: test-chart/templates/run.yaml
+exporters:
+  debug: {}
+processors:
+  queue_batch/(prc/my_processor): {}
+receivers:
+  otlp: {}
+service:
+  pipelines:
+    metrics:
+      exporters:
+      - debug
+      processors:
+      - queue_batch/(prc/my_processor)
+      receivers:
+      - otlp

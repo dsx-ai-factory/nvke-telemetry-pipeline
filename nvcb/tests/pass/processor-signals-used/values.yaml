@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# A processor blueprint template receives .signalsUsed for the pipelines that reference it.
+blueprints:
+  processors:
+    dynamic:
+      template: |
+        processors:
+          queue_batch: {}
+
+        pipelines:
+          {{- range .signalsUsed }}
+          {{ . }}:
+            processors: [queue_batch]
+          {{- end }}
+
+receivers:
+  otlp: {}
+processors:
+  blueprint/dynamic: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [blueprint/dynamic]
+      exporters: [debug]
+    metrics:
+      receivers: [otlp]
+      processors: [blueprint/dynamic]
+      exporters: [debug]

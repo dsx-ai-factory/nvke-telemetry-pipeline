@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# A processor blueprint can declare multiple processors that expand in place in order.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          memory_limiter:
+            check_interval: 1s
+          queue_batch:
+            queue_size: 1024
+
+        pipelines:
+          logs:
+            processors: [memory_limiter, queue_batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

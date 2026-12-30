@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# A processor blueprint can be used in a signal it declares in signalsSupported.
+blueprints:
+  processors:
+    my_processor:
+      signalsSupported: [metrics]
+      template: |
+        processors:
+          queue_batch: {}
+
+        pipelines:
+          metrics:
+            processors: [queue_batch]
+
+receivers:
+  otlp: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [blueprint/my_processor]
+      exporters: [debug]

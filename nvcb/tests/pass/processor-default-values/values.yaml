@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# A processor blueprint can default a parameter in its template.
+# The declaration passes no parameters, so the template's own default is used.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          queue_batch:
+            queue_size: {{ .values.queue_size | default 1024 }}
+
+        pipelines:
+          logs:
+            processors: [queue_batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

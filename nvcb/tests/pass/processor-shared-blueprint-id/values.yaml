@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Identical receiver, processor, and exporter blueprint IDs remain distinct after expansion.
+blueprints:
+  receivers:
+    shared:
+      template: |
+        receivers:
+          otlp: {}
+        pipelines:
+          logs:
+            receivers: [otlp]
+            exporters: [{{ .forward }}]
+  processors:
+    shared:
+      template: |
+        processors:
+          queue_batch: {}
+        pipelines:
+          logs:
+            processors: [queue_batch]
+  exporters:
+    shared:
+      template: |
+        exporters:
+          debug: {}
+        pipelines:
+          logs:
+            receivers: [{{ .forward }}]
+            exporters: [debug]
+
+receivers:
+  blueprint/shared/a: {}
+processors:
+  blueprint/shared/a: {}
+exporters:
+  blueprint/shared/a: {}
+service:
+  pipelines:
+    logs:
+      receivers: [blueprint/shared/a]
+      processors: [blueprint/shared/a]
+      exporters: [blueprint/shared/a]

@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# A processor blueprint can be used like a native processor.
+# Declared processors are automatically scoped, and the blueprint's pipeline
+# processors expand in place without a forward connector.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          queue_batch:
+            queue_size: 1024
+
+        pipelines:
+          logs:
+            processors: [queue_batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor]
+      exporters: [some_exporter]

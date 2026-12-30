@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# A processor blueprint must not be used in a pipeline for an unsupported signal.
+blueprints:
+  processors:
+    my_processor:
+      signalsSupported: [metrics]
+      template: |
+        processors:
+          queue_batch: {}
+        pipelines:
+          metrics:
+            processors: [queue_batch]
+receivers:
+  otlp: {}
+processors:
+  blueprint/my_processor: {}
+exporters:
+  debug: {}
+service:
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [blueprint/my_processor]
+      exporters: [debug]

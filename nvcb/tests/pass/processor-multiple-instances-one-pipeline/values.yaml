@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# One processor blueprint can be declared more than once under different names.
+# Each declaration expands independently in place, into its own scope.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          queue_batch: {}
+
+        pipelines:
+          logs:
+            processors: [queue_batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor/first: {}
+  blueprint/my_processor/second: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor/first, blueprint/my_processor/second]
+      exporters: [some_exporter]

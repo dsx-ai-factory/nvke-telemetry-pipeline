@@ -1,0 +1,18 @@
+---
+# Source: test-chart/templates/run.yaml
+exporters:
+  some_exporter: {}
+processors:
+  queue_batch/(prc/my_processor):
+    queue_size: 1024
+receivers:
+  some_receiver: {}
+service:
+  pipelines:
+    logs:
+      exporters:
+      - some_exporter
+      processors:
+      - queue_batch/(prc/my_processor)
+      receivers:
+      - some_receiver

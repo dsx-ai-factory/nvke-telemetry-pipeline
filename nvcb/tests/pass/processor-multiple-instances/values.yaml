@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# Two instances of the same processor blueprint receive different parameter values.
+# Both are used in the same pipeline, with independently scoped processors expanding in place.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          queue_batch:
+            queue_size: {{ .values.queue_size }}
+
+        pipelines:
+          logs:
+            processors: [queue_batch]
+
+receivers:
+  some_receiver: {}
+processors:
+  blueprint/my_processor/a:
+    queue_size: 512
+  blueprint/my_processor/b:
+    queue_size: 1024
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [blueprint/my_processor/a, blueprint/my_processor/b]
+      exporters: [some_exporter]

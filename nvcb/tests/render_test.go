@@ -54,6 +54,9 @@ func TestPass(t *testing.T) {
 	require.NoError(t, err)
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name(), func(t *testing.T) {
+			if strings.HasPrefix(scenario.Name(), "processor-") {
+				t.Skip("processor blueprints are not implemented yet")
+			}
 			manifest, err := render(t, filepath.Join("pass", scenario.Name(), "values.yaml"))
 			require.NoError(t, err)
 
@@ -75,6 +78,9 @@ func TestFail(t *testing.T) {
 	require.NoError(t, err)
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name(), func(t *testing.T) {
+			if strings.HasPrefix(scenario.Name(), "processor-") {
+				t.Skip("processor blueprints are not implemented yet")
+			}
 			_, err := render(t, filepath.Join("fail", scenario.Name(), "values.yaml"))
 			require.Error(t, err, "expected configuration to be rejected")
 

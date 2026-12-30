@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# A processor blueprint expands in place while preserving surrounding native processors.
+blueprints:
+  processors:
+    my_processor:
+      template: |
+        processors:
+          attributes: {}
+          transform: {}
+
+        pipelines:
+          logs:
+            processors: [attributes, transform]
+
+receivers:
+  some_receiver: {}
+processors:
+  memory_limiter: {}
+  blueprint/my_processor: {}
+  queue_batch: {}
+exporters:
+  some_exporter: {}
+service:
+  pipelines:
+    logs:
+      receivers: [some_receiver]
+      processors: [memory_limiter, blueprint/my_processor, queue_batch]
+      exporters: [some_exporter]

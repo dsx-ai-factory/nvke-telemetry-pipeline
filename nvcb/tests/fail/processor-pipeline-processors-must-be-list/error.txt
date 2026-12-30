@@ -1,0 +1,1 @@
+nvcb: blueprint "blueprint/my_processor" pipeline "logs" processors must be a list
