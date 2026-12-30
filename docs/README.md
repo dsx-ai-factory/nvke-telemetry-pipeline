@@ -36,6 +36,7 @@ each part in depth.
 Each page covers one top-level key in `nktp/values.yaml`.
 
 - [Node collector](components/node_collector.md) (`daemonset`)
+- [Native host telemetry](components/native_host.md) (`native_host`)
 - [Gateways](components/gateways.md) (`gateway_logs`, `gateway_metrics`, `gateway_traces`)
 - [Trace router and trace processor](components/trace_processing.md) (`trace_router`, `trace_processor`)
 - [Large-target metrics](components/large_target_metrics.md) (`large_target_metrics`)

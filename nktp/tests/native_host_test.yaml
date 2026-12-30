@@ -1,0 +1,75 @@
+suite: native host telemetry
+templates:
+  - templates/native-host.yaml
+  - templates/native-host-alerts.yaml
+tests:
+  - it: deploys no native resources by default
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: exports the complete native configuration without a workload
+    set:
+      native_host.enabled: true
+    asserts:
+      - isKind:
+          of: ConfigMap
+        template: templates/native-host.yaml
+      - matchRegex:
+          path: data["collector.yaml"]
+          pattern: 'bearertokenauth/dsx:'
+        template: templates/native-host.yaml
+      - matchRegex:
+          path: data["collector.yaml"]
+          pattern: '\$\{env:DSX_TELEMETRY_ENDPOINT\}'
+        template: templates/native-host.yaml
+  - it: requires an independent expected-host inventory for missing-data alarms
+    set:
+      native_host.alerts.enabled: true
+    asserts:
+      - failedTemplate:
+          errorMessage: native_host.alerts.expectedHosts must list the hosts covered by native telemetry
+        template: templates/native-host-alerts.yaml
+  - it: keeps expected host and process identities when telemetry disappears
+    set:
+      native_host.alerts.enabled: true
+      native_host.alerts.expectedHosts:
+        - cluster: site-a
+          name: csc-a
+          processes: [kubelet, containerd]
+    asserts:
+      - equal:
+          path: spec.groups[0].rules[0]
+          value:
+            record: host_telemetry_expected
+            expr: vector(1)
+            labels:
+              k8s_cluster_name: site-a
+              host_name: csc-a
+        template: templates/native-host-alerts.yaml
+      - equal:
+          path: spec.groups[0].rules[1].labels.process_name
+          value: kubelet
+        template: templates/native-host-alerts.yaml
+      - equal:
+          path: spec.groups[1].rules[0].alert
+          value: HostTelemetryMissing
+        template: templates/native-host-alerts.yaml
+  - it: supports the existing VictoriaMetrics rule evaluator
+    set:
+      native_host.alerts.enabled: true
+      native_host.alerts.kind: VMRule
+      native_host.alerts.expectedHosts: [{cluster: site-a, name: dh-a}]
+    asserts:
+      - isKind:
+          of: VMRule
+        template: templates/native-host-alerts.yaml
+  - it: rejects duplicate host identities
+    set:
+      native_host.alerts.enabled: true
+      native_host.alerts.expectedHosts:
+        - {cluster: site-a, name: csc-a}
+        - {cluster: site-a, name: csc-a}
+    asserts:
+      - failedTemplate:
+          errorMessage: Duplicate native host identity site-a/csc-a
+        template: templates/native-host-alerts.yaml

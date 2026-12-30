@@ -577,6 +577,10 @@ assumes no liability for any losses, damages, liabilities or legal consequences
 from your use or inability to use this software or any retrieved materials. Use
 this software and the retrieved materials at your own risk.
 
+`native_host.enabled` exports a complete Collector configuration in a ConfigMap
+for host provisioning. It deploys no host service or Pod. Optional central
+rules use `native_host.alerts.expectedHosts` to detect missing native telemetry.
+
 ## More information
 
 The [NKTP documentation](https://github.com/dsx-ai-factory/nvke-telemetry-pipeline/tree/main/docs)

@@ -4552,3 +4552,244 @@ blackbox-exporter:
     selfMonitor:
       # The exporter's own metrics. Its Pods have a node, so the daemonset scrapes them.
       enabled: true
+
+# Native service configuration exported for host provisioning. No Pod is deployed.
+native_host:
+  enabled: false
+  otelcol:
+    config:
+      extensions:
+        file_storage/journal:
+          directory: /var/lib/dsx-host-telemetry/journal
+          create_directory: true
+          fsync: true
+          max_size: 16777216
+          compaction:
+            directory: /var/lib/dsx-host-telemetry/journal-compaction
+        file_storage/logs:
+          directory: /var/lib/dsx-host-telemetry/logs
+          create_directory: true
+          fsync: true
+          max_size: 671088640
+          compaction:
+            on_start: true
+            directory: /var/lib/dsx-host-telemetry/logs-compaction
+        file_storage/upgrades:
+          directory: /var/lib/dsx-host-telemetry/upgrades
+          create_directory: true
+          fsync: true
+          max_size: 16777216
+          compaction:
+            directory: /var/lib/dsx-host-telemetry/upgrades-compaction
+        file_storage/metrics:
+          directory: /var/lib/dsx-host-telemetry/metrics
+          create_directory: true
+          fsync: true
+          max_size: 201326592
+          compaction:
+            on_start: true
+            directory: /var/lib/dsx-host-telemetry/metrics-compaction
+        health_check:
+          endpoint: 127.0.0.1:19333
+
+        bearertokenauth/dsx:
+          filename: ${env:DSX_TELEMETRY_TOKEN_FILE}
+          check_jwt_expiry: true
+      receivers:
+        prometheus:
+          trim_metric_suffixes: false
+          config:
+            scrape_configs:
+            - job_name: node-exporter
+              scrape_interval: 30s
+              scrape_timeout: 10s
+              static_configs:
+              - targets: [127.0.0.1:19100]
+              relabel_configs:
+              - target_label: instance
+                replacement: ${env:DSX_TELEMETRY_HOST}
+            - job_name: host-otelcol
+              scrape_interval: 30s
+              static_configs:
+              - targets: [127.0.0.1:19338]
+        hostmetrics:
+          collection_interval: 60s
+          scrapers:
+            process:
+              include:
+                names: [kubelet, containerd, ovsdb-server, ovs-vswitchd]
+                match_type: strict
+              mute_process_all_errors: false
+              metrics:
+                process.open_file_descriptors:
+                  enabled: true
+        filelog/upgrades:
+          include:
+          - /var/log/dpkg.log
+          - /var/log/dpkg.log.1
+          - /var/log/unattended-upgrades/unattended-upgrades.log
+          - /var/log/unattended-upgrades/unattended-upgrades.log.1
+          start_at: beginning
+          include_file_path: true
+          storage: file_storage/upgrades
+          retry_on_failure:
+            enabled: true
+            max_elapsed_time: 0
+          operators:
+          - type: regex_parser
+            if: body matches "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2},"
+            regex: ^(?P<timestamp>[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2},[0-9]+)
+            timestamp:
+              parse_from: attributes.timestamp
+              layout_type: gotime
+              layout: 2006-01-02 15:04:05,000
+              location: Local
+          - type: regex_parser
+            if: body matches "^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} "
+            regex: ^(?P<timestamp>[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})
+            timestamp:
+              parse_from: attributes.timestamp
+              layout_type: gotime
+              layout: '2006-01-02 15:04:05'
+              location: Local
+          - type: add
+            field: resource["log.type.app"]
+            value: 'true'
+          - type: add
+            field: resource["service.name"]
+            value: os-upgrade
+        journald:
+          directory: /var/log/journal
+          journalctl_path: /usr/bin/journalctl
+          start_at: beginning
+          storage: file_storage/journal
+          retry_on_failure:
+            enabled: true
+            max_elapsed_time: 0
+          units:
+          - kubelet.service
+          - containerd.service
+          - apt-daily.service
+          - apt-daily-upgrade.service
+          - unattended-upgrades.service
+          - dsx-host-telemetry.service
+          - dsx-host-telemetry-heartbeat.service
+          operators:
+          - type: retain
+            fields: [body.MESSAGE, body.SYSLOG_IDENTIFIER, body._SYSTEMD_UNIT, body._BOOT_ID, body._PID, body.PRIORITY]
+          - type: move
+            from: body
+            to: attributes.journal
+          - type: flatten
+            field: attributes.journal
+          - type: move
+            from: attributes.MESSAGE
+            to: body
+            if: attributes.MESSAGE != nil
+          - type: add
+            field: resource["log.type.app"]
+            value: 'true'
+          - type: add
+            field: resource["service.name"]
+            value: journald
+
+      processors:
+        memory_limiter:
+          check_interval: 1s
+          limit_mib: 384
+          spike_limit_mib: 64
+        resource/host:
+          attributes:
+          - {key: host.name, value: '${env:DSX_TELEMETRY_HOST}', action: upsert}
+          - {key: k8s.cluster.name, value: '${env:DSX_TELEMETRY_CLUSTER}', action: upsert}
+          - {key: host_name, value: '${env:DSX_TELEMETRY_HOST}', action: upsert}
+          - {key: k8s_cluster_name, value: '${env:DSX_TELEMETRY_CLUSTER}', action: upsert}
+          - {key: telemetry_source, value: host-native, action: upsert}
+        transform/metrics:
+          metric_statements:
+          - context: datapoint
+            statements:
+            - merge_maps(datapoint.attributes, resource.attributes, "insert")
+            - set(datapoint.attributes["job"], resource.attributes["service.name"]) where resource.attributes["service.name"] != nil
+            - set(datapoint.attributes["instance"], resource.attributes["service.instance.id"]) where
+              resource.attributes["service.instance.id"] != nil
+            - set(datapoint.attributes["process_name"], datapoint.attributes["process.executable.name"]) where
+              datapoint.attributes["process.executable.name"] != nil
+            - delete_key(datapoint.attributes, "process.command_line")
+            - delete_key(resource.attributes, "process.command_line")
+
+      connectors:
+        signal_to_metrics/journal:
+          logs:
+          - name: host_telemetry_journal_heartbeat_timestamp_seconds
+            description: Source timestamp of a heartbeat read from the host journal.
+            conditions:
+            - log.attributes["SYSLOG_IDENTIFIER"] == "dsx-host-telemetry-heartbeat"
+            gauge:
+              value: Int(log.time_unix_nano / 1000000000)
+            include_resource_attributes:
+            - key: host_name
+            - key: k8s_cluster_name
+            - key: telemetry_source
+
+      exporters:
+        otlp/metrics:
+          retry_on_auth_error: true
+          endpoint: ${env:DSX_TELEMETRY_ENDPOINT}
+          tls: &tls
+            insecure: false
+            ca_file: ${env:DSX_TELEMETRY_CA_FILE}
+          sending_queue:
+            enabled: true
+            sizer: bytes
+            queue_size: 134217728
+            num_consumers: 1
+            storage: file_storage/metrics
+          retry_on_failure:
+            enabled: true
+            max_elapsed_time: 0s
+          auth:
+            authenticator: bearertokenauth/dsx
+        otlp/logs:
+          retry_on_auth_error: true
+          endpoint: ${env:DSX_TELEMETRY_ENDPOINT}
+          tls: *tls
+          sending_queue:
+            enabled: true
+            sizer: bytes
+            queue_size: 536870912
+            num_consumers: 2
+            storage: file_storage/logs
+          retry_on_failure:
+            enabled: true
+            max_elapsed_time: 0s
+
+          auth:
+            authenticator: bearertokenauth/dsx
+      service:
+        extensions: [file_storage/journal, file_storage/upgrades, file_storage/logs, file_storage/metrics, health_check, bearertokenauth/dsx]
+        telemetry:
+          metrics:
+            readers:
+            - pull:
+                exporter:
+                  prometheus:
+                    host: 127.0.0.1
+                    port: 19338
+                    without_scope_info: true
+                    without_type_suffix: false
+                    without_units: false
+        pipelines:
+          metrics/host:
+            receivers: [prometheus, hostmetrics, signal_to_metrics/journal]
+            processors: [memory_limiter, resource/host, transform/metrics]
+            exporters: [otlp/metrics]
+          logs/host:
+            receivers: [journald, filelog/upgrades]
+            processors: [memory_limiter, resource/host]
+            exporters: [otlp/logs, signal_to_metrics/journal]
+  alerts:
+    enabled: false
+    kind: PrometheusRule
+    labels: {}
+    expectedHosts: []

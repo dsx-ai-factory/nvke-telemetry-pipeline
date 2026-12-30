@@ -1,0 +1,10 @@
+{{- if .Values.native_host.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nktp-native-host-config
+  namespace: {{ .Release.Namespace }}
+data:
+  collector.yaml: |
+    {{- toYaml .Values.native_host.otelcol.config | nindent 4 }}
+{{- end }}
