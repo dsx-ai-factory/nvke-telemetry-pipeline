@@ -297,6 +297,7 @@ helm upgrade "$NKTP_RELEASE" nvidia/nktp --version "$NKTP_VERSION" \
 | Trace router and trace processor | `trace_router`, `trace_processor` | Deployment and StatefulSet, off by default | Put the spans of each trace on one replica for tail sampling or a service graph, then send to the traces gateway. |
 | Large-target metrics pool | `large_target_metrics` | StatefulSet | Scrapes monitors labeled `nktp.nvidia.io/large-target: "true"`, including the Kubernetes control plane. |
 | Nodeless metrics pool | `nodeless_metrics` | StatefulSet | Scrapes targets that have no node, such as Probes and static ScrapeConfigs. |
+| Control-plane metrics | `control_plane_metrics` | DaemonSet on control-plane nodes, off by default | Scrapes kube-controller-manager and kube-scheduler on each control-plane node's `127.0.0.1`, where kubeadm binds them. Disable `opentelemetry-kube-stack.kubeControllerManager` and `kubeScheduler` when enabling it. |
 | Cluster event reader | `cluster_events` | StatefulSet | Reads Kubernetes Events, with one elected replica active at a time. |
 | Watchdog | `watchdog` | StatefulSet | Receives the pipeline's own telemetry and exports it to the backend. |
 | kube-state-metrics | `kube-state-metrics` | DaemonSet and Deployments | Exposes Kubernetes object state as metrics. |

@@ -1,0 +1,160 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+suite: control-plane metrics
+release:
+  namespace: nktp
+templates:
+  - templates/control-plane-metrics.yaml
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: runs one Collector on each control-plane node in the node's network namespace
+    set:
+      control_plane_metrics.enabled: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: nktp-control-plane-metrics
+      - equal:
+          path: spec.mode
+          value: daemonset
+      - equal:
+          path: spec.hostNetwork
+          value: true
+      # Without it, a host-network Pod uses the node's resolver and cannot find the gateway Service.
+      - equal:
+          path: spec.dnsPolicy
+          value: ClusterFirstWithHostNet
+      - equal:
+          path: spec.nodeSelector
+          value:
+            node-role.kubernetes.io/control-plane: ""
+      - equal:
+          path: spec.tolerations
+          value:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+      - equal:
+          path: spec.priorityClassName
+          value: nktp-telemetry-critical
+      - notExists:
+          path: spec.targetAllocator
+
+  - it: scrapes the controller manager and scheduler on the node's loopback address
+    set:
+      control_plane_metrics.enabled: true
+    asserts:
+      - equal:
+          path: spec.config.receivers.prometheus.config.global.external_labels
+          value:
+            nktp_metrics_pool: control-plane
+      - equal:
+          path: spec.config.receivers.prometheus.config.scrape_configs[0]
+          value:
+            job_name: kube-controller-manager
+            scrape_interval: 30s
+            scrape_timeout: 10s
+            scheme: https
+            authorization:
+              type: Bearer
+              credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+            tls_config:
+              insecure_skip_verify: true
+            static_configs:
+              - targets: ["127.0.0.1:10257"]
+                labels:
+                  __tmp_node_ip: ${env:OTEL_K8S_NODE_IP}
+            relabel_configs:
+              - source_labels: [__tmp_node_ip]
+                regex: (.+:.*)
+                target_label: instance
+                replacement: "[$$1]:10257"
+              - source_labels: [__tmp_node_ip]
+                regex: ([^:]+)
+                target_label: instance
+                replacement: "$$1:10257"
+              - target_label: node
+                replacement: ${env:NODE_NAME}
+      - equal:
+          path: spec.config.receivers.prometheus.config.scrape_configs[1].job_name
+          value: kube-scheduler
+      - equal:
+          path: spec.config.receivers.prometheus.config.scrape_configs[1].static_configs
+          value:
+            - targets: ["127.0.0.1:10259"]
+              labels:
+                __tmp_node_ip: ${env:OTEL_K8S_NODE_IP}
+      - equal:
+          path: spec.config.receivers.prometheus.config.scrape_configs[1].relabel_configs[0].replacement
+          value: "[$$1]:10259"
+      - equal:
+          path: spec.config.receivers.prometheus.config.scrape_configs[1].relabel_configs[1].replacement
+          value: "$$1:10259"
+
+  - it: sends scraped metrics to the metrics gateway and its own telemetry through a sidecar
+    set:
+      control_plane_metrics.enabled: true
+    asserts:
+      - equal:
+          path: spec.config.service.pipelines.metrics
+          value:
+            receivers: [prometheus]
+            processors: [memory_limiter, resource/node]
+            exporters: [forward/exp/otlp_gateway]
+      - equal:
+          path: spec.config.exporters["otlp_grpc/metrics/(exp/otlp_gateway)"].endpoint
+          value: dns:///nktp-gateway-metrics-collector-headless:4317
+      - equal:
+          path: spec.config.service.telemetry.resource
+          value:
+            service.name: nktp-control-plane-metrics
+            service.instance.id: ${env:POD_NAME}
+            k8s.node.name: ${env:NODE_NAME}
+      - equal:
+          path: spec.initContainers[0].name
+          value: otc-sidecar
+      - matchRegex:
+          path: spec.initContainers[0].args[0]
+          pattern: '"service\.name":"nktp-control-plane-metrics-sidecar"'
+      - contains:
+          path: spec.volumes
+          content:
+            name: internal-tls-client
+            secret:
+              secretName: nktp-control-plane-metrics-client-tls
+              items:
+                - {key: tls.crt, path: tls.crt}
+                - {key: tls.key, path: tls.key}
+                - {key: ca.crt, path: ca.crt}
+
+  - it: keeps the node identity the scrape jobs read when the environment list is replaced
+    set:
+      control_plane_metrics.enabled: true
+      control_plane_metrics.kubernetes.env:
+        - name: GOGC
+          value: "100"
+    asserts:
+      - equal:
+          path: spec.env
+          value:
+            - name: GOGC
+              value: "100"
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef: {fieldPath: spec.nodeName}
+            - name: OTEL_K8S_NODE_IP
+              valueFrom:
+                fieldRef: {fieldPath: status.hostIP}
+
+  - it: rejects string configuration
+    set:
+      control_plane_metrics.enabled: true
+      control_plane_metrics.otelcol.config: "{}"
+    asserts:
+      - failedTemplate:
+          errorMessage: control_plane_metrics.otelcol.config must be a native Collector YAML map

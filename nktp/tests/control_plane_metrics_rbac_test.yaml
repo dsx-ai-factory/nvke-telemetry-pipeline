@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+suite: control-plane metrics RBAC
+release:
+  namespace: nktp
+templates:
+  - templates/control-plane-metrics-rbac.yaml
+tests:
+  - it: renders nothing by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: grants the Collector read access to the /metrics non-resource URL only
+    set:
+      control_plane_metrics.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: nktp-control-plane-metrics-scrape-nktp
+        documentIndex: 0
+      - equal:
+          path: rules
+          value:
+            - nonResourceURLs: [/metrics]
+              verbs: [get]
+        documentSelector:
+          path: kind
+          value: ClusterRole
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: nktp-control-plane-metrics-collector
+              namespace: nktp
+        documentSelector:
+          path: kind
+          value: ClusterRoleBinding
+
+  - it: binds an overridden service account in the release namespace
+    release:
+      namespace: telemetry
+    set:
+      control_plane_metrics.enabled: true
+      control_plane_metrics.kubernetes.serviceAccount: component-scraper
+    asserts:
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: component-scraper
+              namespace: telemetry
+        documentSelector:
+          path: kind
+          value: ClusterRoleBinding
+      - equal:
+          path: roleRef.name
+          value: nktp-control-plane-metrics-scrape-telemetry
+        documentSelector:
+          path: kind
+          value: ClusterRoleBinding

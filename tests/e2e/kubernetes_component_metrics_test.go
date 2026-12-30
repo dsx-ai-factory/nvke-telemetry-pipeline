@@ -23,21 +23,25 @@ import (
 // Allow two intervals for a scrape and its export to reach LGTM.
 const componentMetricMaxAge = 2 * time.Minute
 
-// TestKubernetesComponentMetrics checks that each bundled Kubernetes component
-// ServiceMonitor delivers a recent metric to LGTM. The job label distinguishes
-// the four Kubernetes components that all export kubernetes_build_info.
+// TestKubernetesComponentMetrics checks that each Kubernetes component delivers
+// a recent metric to LGTM from the pool that should scrape it. The large-target
+// pool scrapes the bundled ServiceMonitors. Kind binds the controller manager
+// and scheduler to 127.0.0.1, which only the control-plane metrics Collector on
+// the node reaches. The job label distinguishes the four Kubernetes components
+// that all export kubernetes_build_info.
 func TestKubernetesComponentMetrics(t *testing.T) {
 	cases := []struct {
 		component string
 		metric    string
 		job       string
+		pool      string
 	}{
-		{"kube-apiserver", "kubernetes_build_info", "apiserver"},
-		{"kube-controller-manager", "kubernetes_build_info", "kube-controller-manager"},
-		{"kube-scheduler", "kubernetes_build_info", "kube-scheduler"},
-		{"kube-proxy", "kubernetes_build_info", "kube-proxy"},
-		{"coredns", "coredns_build_info", "coredns"},
-		{"etcd", "etcd_server_has_leader", "kube-etcd"},
+		{"kube-apiserver", "kubernetes_build_info", "apiserver", "large-target"},
+		{"kube-controller-manager", "kubernetes_build_info", "kube-controller-manager", "control-plane"},
+		{"kube-scheduler", "kubernetes_build_info", "kube-scheduler", "control-plane"},
+		{"kube-proxy", "kubernetes_build_info", "kube-proxy", "large-target"},
+		{"coredns", "coredns_build_info", "coredns", "large-target"},
+		{"etcd", "etcd_server_has_leader", "kube-etcd", "large-target"},
 	}
 
 	f := features.New("Kubernetes component metrics")
@@ -49,17 +53,16 @@ func TestKubernetesComponentMetrics(t *testing.T) {
 			require.NoError(t, err, "creating the Service proxy client")
 			services := client.Services(c.Namespace())
 
-			expression := fmt.Sprintf(`timestamp(%s{job=%q}) > time() - %d`,
-				tc.metric, tc.job, int(componentMetricMaxAge.Seconds()))
+			selector := fmt.Sprintf(`%s{job=%q,nktp_metrics_pool=%q}`, tc.metric, tc.job, tc.pool)
+			expression := fmt.Sprintf(`timestamp(%s) > time() - %d`, selector, int(componentMetricMaxAge.Seconds()))
 			var jobs []string
 			var queryErr error
 			err = wait.For(func(ctx context.Context) (bool, error) {
 				jobs, queryErr = prometheusMetricLabelValues(ctx, services, expression, "job")
 				return queryErr == nil && len(jobs) > 0, nil
 			}, wait.WithContext(waitCtx), wait.WithTimeout(0), wait.WithInterval(5*time.Second), wait.WithImmediate())
-			if assert.NoError(t, queryErr, "querying %s{job=%q} in LGTM", tc.metric, tc.job) {
-				assert.NotEmpty(t, jobs, "%s{job=%q} has no sample in LGTM from the last %s",
-					tc.metric, tc.job, componentMetricMaxAge)
+			if assert.NoError(t, queryErr, "querying %s in LGTM", selector) {
+				assert.NotEmpty(t, jobs, "%s has no sample in LGTM from the last %s", selector, componentMetricMaxAge)
 			}
 			assert.NoError(t, err, "polling %s metrics", tc.component)
 			return ctx

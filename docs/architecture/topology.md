@@ -45,6 +45,7 @@ flowchart LR
 | [Node collector](../components/node_collector.md) | `daemonset` | DaemonSet on every node, including tainted nodes | OTLP from workloads on its node, pod logs, journal, host authentication and audit logs, Kubernetes API audit log, kubelet and cAdvisor metrics, and scrape targets on its node | The gateway for each signal |
 | [Large-target metrics pool](../components/large_target_metrics.md) | `large_target_metrics` | StatefulSet, 2 to 32 replicas | Monitors labeled `nktp.nvidia.io/large-target: "true"` | Metrics gateway |
 | [Nodeless metrics pool](../components/nodeless_metrics.md) | `nodeless_metrics` | StatefulSet, 2 replicas | Scrape targets without a node, such as Probes and static ScrapeConfigs | Metrics gateway |
+| [Control-plane metrics](../components/control_plane_metrics.md) | `control_plane_metrics` | DaemonSet on control-plane nodes with host networking, off by default | kube-controller-manager and kube-scheduler on the node's `127.0.0.1` | Metrics gateway |
 | [Cluster event reader](../components/cluster_events.md) | `cluster_events` | StatefulSet, 2 replicas, one elected reader | Kubernetes Events | Logs gateway |
 | [Logs, metrics, and traces gateways](../components/gateways.md) | `gateway_logs`, `gateway_metrics`, `gateway_traces` | One StatefulSet each, 2 to 128 replicas | OTLP over gRPC with mTLS | Backend |
 | [Trace router](../components/trace_processing.md) | `trace_router` | Deployment, 2 to 128 replicas, off by default | Traces from node collectors, when they are pointed at it | Trace processor |
@@ -74,7 +75,10 @@ The bundled exporters are split between the node and large-target allocators:
   collector on the same node.
 - The central kube-state-metrics Deployments and the Kubernetes control plane
   ServiceMonitors carry the large-target label and are scraped by the
-  large-target pool.
+  large-target pool. On kubeadm clusters, which bind kube-controller-manager
+  and kube-scheduler to `127.0.0.1`, enable the
+  [control-plane metrics Collector](../components/control_plane_metrics.md)
+  to scrape those two components instead.
 - The kubelet and cAdvisor are not discovered through a Target Allocator. Each
   node collector scrapes its own node's kubelet directly; see
   [Configure kubelet metrics](../guides/configure_kubelet_metrics.md).

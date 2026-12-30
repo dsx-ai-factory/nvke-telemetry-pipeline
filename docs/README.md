@@ -40,6 +40,7 @@ Each page covers one top-level key in `nktp/values.yaml`.
 - [Trace router and trace processor](components/trace_processing.md) (`trace_router`, `trace_processor`)
 - [Large-target metrics](components/large_target_metrics.md) (`large_target_metrics`)
 - [Nodeless metrics](components/nodeless_metrics.md) (`nodeless_metrics`, `blackbox-exporter`)
+- [Control-plane metrics](components/control_plane_metrics.md) (`control_plane_metrics`)
 - [Cluster events](components/cluster_events.md) (`cluster_events`)
 - [NKTP watchdog](components/watchdog.md) (`watchdog`)
 - [kube-state-metrics](components/kube_state_metrics.md) (`kube-state-metrics`)

@@ -235,6 +235,9 @@ so the name must not contain a double quote or a backslash.
 {{- if .Values.trace_processor.enabled -}}
 {{- $clients = append $clients (dict "name" "nktp-trace-processor-client" "commonName" "nktp-trace-processor") -}}
 {{- end -}}
+{{- if .Values.control_plane_metrics.enabled -}}
+{{- $clients = append $clients (dict "name" "nktp-control-plane-metrics-client" "commonName" "nktp-control-plane-metrics") -}}
+{{- end -}}
 {{- $clients | toJson -}}
 {{- end -}}
 
@@ -264,7 +267,7 @@ so the name must not contain a double quote or a backslash.
 {{- $secrets = append $secrets (printf "%s-tls" .name) -}}
 {{- end -}}
 {{- /* Named even while the workloads are disabled: disabling them removes their Certificates but leaves the Secrets, and a Secret that outlives the CA is reused when they are enabled again. */ -}}
-{{- $secrets = concat $secrets (list "nktp-trace-router-server-tls" "nktp-trace-router-client-tls" "nktp-trace-processor-server-tls" "nktp-trace-processor-client-tls") | uniq -}}
+{{- $secrets = concat $secrets (list "nktp-trace-router-server-tls" "nktp-trace-router-client-tls" "nktp-trace-processor-server-tls" "nktp-trace-processor-client-tls" "nktp-control-plane-metrics-client-tls") | uniq -}}
 {{- end -}}
 {{- $secrets = concat $secrets (include "nktp.taCertificates" . | fromJsonArray) -}}
 {{- /* The Operator subchart renders the webhook Certificate only while the Operator is enabled and admissionWebhooks.create and its certManager are on; the first two default to true upstream. */ -}}

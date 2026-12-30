@@ -172,6 +172,22 @@ nodeless_metrics:
         cpu: 10m
         memory: 128Mi
 
+# Kind binds the controller manager and scheduler to 127.0.0.1, as kubeadm
+# does, so this Collector scrapes them in place of the kube-stack monitors.
+control_plane_metrics:
+  enabled: true
+  kubernetes:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+
+opentelemetry-kube-stack:
+  kubeControllerManager:
+    enabled: false
+  kubeScheduler:
+    enabled: false
+
 # The nodeless metrics test probes through it.
 blackbox-exporter:
   enabled: true
