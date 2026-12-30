@@ -143,10 +143,9 @@ blueprints:
             sending_queue: {{ toJson . }}
             {{- end }}
         pipelines:
-          {{- $forward := .forward }}
           {{- range .signalsUsed }}
           {{ . }}:
-            receivers: [{{ $forward }}]
+            receivers: [{{ $.forward }}]
             exporters: [otlp_grpc]
           {{- end }}
     otlp_gateway:
@@ -226,10 +225,9 @@ blueprints:
                 flush_timeout: 1s # Flush partial batches to limit low-volume buffering time.
           {{- end }}
         pipelines:
-          {{- $forward := .forward }}
           {{- range .signalsUsed }}
           {{ . }}:
-            receivers: [{{ $forward }}]
+            receivers: [{{ $.forward }}]
             processors: [redaction/basic_v1]
             exporters: [otlp_grpc/{{ . }}]
           {{- end }}
@@ -349,10 +347,9 @@ blueprints:
                 max_size: 262144
                 flush_timeout: 1s
         pipelines:
-          {{- $forward := .forward }}
           {{- range .signalsUsed }}
           {{ . }}:
-            receivers: [{{ $forward }}]
+            receivers: [{{ $.forward }}]
             exporters: [otlp_grpc]
           {{- end }}
     service_graph:

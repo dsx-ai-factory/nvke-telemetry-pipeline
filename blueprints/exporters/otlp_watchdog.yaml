@@ -39,9 +39,8 @@ blueprints:
                 max_size: 262144
                 flush_timeout: 1s
         pipelines:
-          {{- $forward := .forward }}
           {{- range .signalsUsed }}
           {{ . }}:
-            receivers: [{{ $forward }}]
+            receivers: [{{ $.forward }}]
             exporters: [otlp_grpc]
           {{- end }}

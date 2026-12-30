@@ -28,9 +28,8 @@ blueprints:
             sending_queue: {{ toJson . }}
             {{- end }}
         pipelines:
-          {{- $forward := .forward }}
           {{- range .signalsUsed }}
           {{ . }}:
-            receivers: [{{ $forward }}]
+            receivers: [{{ $.forward }}]
             exporters: [otlp_grpc]
           {{- end }}
