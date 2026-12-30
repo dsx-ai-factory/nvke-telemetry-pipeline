@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+suite: loopback control-plane example
+release:
+  name: nktp
+  namespace: nktp
+values:
+  - ../../docs/examples/loopback_control_plane.values.yaml
+templates:
+  - templates/daemonset.yaml
+  - charts/opentelemetry-kube-stack/templates/exporters/kube-controller-manager/servicemonitor.yaml
+  - charts/opentelemetry-kube-stack/templates/exporters/kube-scheduler/servicemonitor.yaml
+tests:
+  - it: runs the node Collector on the host network
+    template: templates/daemonset.yaml
+    asserts:
+      - equal:
+          path: spec.hostNetwork
+          value: true
+
+  - it: has the node Target Allocator scrape the controller manager on loopback
+    template: charts/opentelemetry-kube-stack/templates/exporters/kube-controller-manager/servicemonitor.yaml
+    asserts:
+      - equal:
+          path: metadata.labels["nktp.nvidia.io/large-target"]
+          value: "false"
+      - equal:
+          path: spec.endpoints[0].relabelings
+          value:
+            - action: replace
+              sourceLabels: [__address__]
+              targetLabel: instance
+            - action: replace
+              targetLabel: __address__
+              replacement: 127.0.0.1:10257
+
+  - it: has the node Target Allocator scrape the scheduler on loopback
+    template: charts/opentelemetry-kube-stack/templates/exporters/kube-scheduler/servicemonitor.yaml
+    asserts:
+      - equal:
+          path: metadata.labels["nktp.nvidia.io/large-target"]
+          value: "false"
+      - equal:
+          path: spec.endpoints[0].relabelings
+          value:
+            - action: replace
+              sourceLabels: [__address__]
+              targetLabel: instance
+            - action: replace
+              targetLabel: __address__
+              replacement: 127.0.0.1:10259

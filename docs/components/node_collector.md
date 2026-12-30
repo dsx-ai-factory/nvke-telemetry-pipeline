@@ -33,6 +33,11 @@ and `/metrics/probes` endpoints on its own node. See
 [Configure kubelet metrics](../guides/configure_kubelet_metrics.md) to change these scrapes, verify
 kubelet certificates, or run NKTP alongside kube-prometheus-stack.
 
+Where kube-controller-manager and kube-scheduler are bound to `127.0.0.1`, as
+kubeadm binds them, the node Collector can scrape them on its own node's
+loopback address with host networking. See
+[Scrape a loopback-bound control plane](../guides/scrape_loopback_control_plane.md).
+
 ## Journal
 
 The DaemonSet also collects systemd journal entries at info priority and above

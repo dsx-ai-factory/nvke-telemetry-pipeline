@@ -74,7 +74,10 @@ The bundled exporters are split between the node and large-target allocators:
   collector on the same node.
 - The central kube-state-metrics Deployments and the Kubernetes control plane
   ServiceMonitors carry the large-target label and are scraped by the
-  large-target pool.
+  large-target pool. On kubeadm clusters, which bind kube-controller-manager
+  and kube-scheduler to `127.0.0.1`, the node collector can scrape those two
+  instead; see
+  [Scrape a loopback-bound control plane](../guides/scrape_loopback_control_plane.md).
 - The kubelet and cAdvisor are not discovered through a Target Allocator. Each
   node collector scrapes its own node's kubelet directly; see
   [Configure kubelet metrics](../guides/configure_kubelet_metrics.md).

@@ -56,7 +56,11 @@ kube-controller-manager, kube-scheduler, etcd, CoreDNS, and kube-proxy. They are
 labeled `nktp.nvidia.io/large-target: "true"` and selected by the large-target
 metrics Target Allocator. Component availability, labels, ports, and network
 exposure vary between Kubernetes distributions, so a rendered ServiceMonitor
-does not by itself guarantee a reachable target. The large-target Collector's
+does not by itself guarantee a reachable target. For example, kubeadm binds
+kube-controller-manager and kube-scheduler to `127.0.0.1`, which this pool
+cannot reach; see
+[Scrape a loopback-bound control plane](../guides/scrape_loopback_control_plane.md).
+The large-target Collector's
 service account has read-only authorization for the `/metrics` non-resource URL.
 To grant this Collector more Kubernetes API access, see
 [Kubernetes API access](node_collector.md#kubernetes-api-access).

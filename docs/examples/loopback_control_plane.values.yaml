@@ -1,0 +1,30 @@
+# Scrapes kube-controller-manager and kube-scheduler on each node's 127.0.0.1,
+# where kubeadm binds them. Read ../guides/scrape_loopback_control_plane.md
+# first: this runs the node Collector on the host network of every node.
+daemonset:
+  kubernetes:
+    hostNetwork: true # 127.0.0.1 is the node's loopback address.
+opentelemetry-kube-stack:
+  kubeControllerManager:
+    serviceMonitor:
+      additionalLabels:
+        nktp.nvidia.io/large-target: "false" # The node Target Allocator selects the monitor.
+      relabelings:
+        # Set instance before rewriting the address, so it keeps the node IP.
+        - action: replace
+          sourceLabels: [__address__]
+          targetLabel: instance
+        - action: replace
+          targetLabel: __address__
+          replacement: 127.0.0.1:10257
+  kubeScheduler:
+    serviceMonitor:
+      additionalLabels:
+        nktp.nvidia.io/large-target: "false"
+      relabelings:
+        - action: replace
+          sourceLabels: [__address__]
+          targetLabel: instance
+        - action: replace
+          targetLabel: __address__
+          replacement: 127.0.0.1:10259

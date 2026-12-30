@@ -4447,7 +4447,8 @@ opentelemetry-kube-stack:
     installPrometheus: true
   # Declare Kubernetes control-plane and DNS metrics endpoints. These monitors
   # require a Target Allocator with denyFSAccessThroughSMs disabled; see
-  # docs/components/large_target_metrics.md.
+  # docs/components/large_target_metrics.md. Where kube-controller-manager and
+  # kube-scheduler bind to 127.0.0.1, see docs/guides/scrape_loopback_control_plane.md.
   kubernetesServiceMonitors:
     enabled: true
   kubeApiServer:
