@@ -13,12 +13,12 @@ blueprints:
             directory: /var/lib/otelcol
 
         processors:
-          batch:
+          queue_batch:
             storage: file_storage/{{ .scope }}
 
         pipelines:
           logs:
-            processors: [batch]
+            processors: [queue_batch]
 
 receivers:
   some_receiver: {}

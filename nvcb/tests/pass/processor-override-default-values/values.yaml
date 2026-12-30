@@ -7,18 +7,18 @@ blueprints:
     my_processor:
       template: |
         processors:
-          batch:
-            send_batch_size: {{ .values.batch_size | default 1024 }}
+          queue_batch:
+            queue_size: {{ .values.queue_size | default 1024 }}
 
         pipelines:
           logs:
-            processors: [batch]
+            processors: [queue_batch]
 
 receivers:
   some_receiver: {}
 processors:
   blueprint/my_processor:
-    batch_size: 2048
+    queue_size: 2048
 exporters:
   some_exporter: {}
 service:

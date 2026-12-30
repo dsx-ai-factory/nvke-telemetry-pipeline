@@ -7,11 +7,11 @@ blueprints:
     my_processor:
       template: |
         processors:
-          batch: {}
+          queue_batch: {}
 
         pipelines:
           logs:
-            processors: [batch]
+            processors: [queue_batch]
 
 receivers:
   blueprint/my_processor/x: {}

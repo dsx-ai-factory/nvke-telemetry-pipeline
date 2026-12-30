@@ -9,12 +9,12 @@ blueprints:
     my_processor:
       template: |
         processors:
-          batch:
-            send_batch_size: 1024
+          queue_batch:
+            queue_size: 1024
 
         pipelines:
           logs:
-            processors: [batch]
+            processors: [queue_batch]
 
 receivers:
   some_receiver: {}

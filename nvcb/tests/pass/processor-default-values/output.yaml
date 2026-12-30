@@ -3,8 +3,8 @@
 exporters:
   some_exporter: {}
 processors:
-  batch/(prc/my_processor):
-    send_batch_size: 1024
+  queue_batch/(prc/my_processor):
+    queue_size: 1024
 receivers:
   some_receiver: {}
 service:
@@ -13,6 +13,6 @@ service:
       exporters:
       - some_exporter
       processors:
-      - batch/(prc/my_processor)
+      - queue_batch/(prc/my_processor)
       receivers:
       - some_receiver

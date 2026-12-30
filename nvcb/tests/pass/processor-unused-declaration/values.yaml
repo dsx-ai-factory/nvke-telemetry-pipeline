@@ -9,7 +9,7 @@ blueprints:
 receivers:
   otlp: {}
 processors:
-  batch: {}
+  queue_batch: {}
   blueprint/unused: {}
 exporters:
   debug: {}
@@ -17,5 +17,5 @@ service:
   pipelines:
     logs:
       receivers: [otlp]
-      processors: [batch]
+      processors: [queue_batch]
       exporters: [debug]

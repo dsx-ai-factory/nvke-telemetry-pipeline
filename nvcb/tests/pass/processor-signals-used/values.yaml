@@ -7,12 +7,12 @@ blueprints:
     dynamic:
       template: |
         processors:
-          batch: {}
+          queue_batch: {}
 
         pipelines:
           {{- range .signalsUsed }}
           {{ . }}:
-            processors: [batch]
+            processors: [queue_batch]
           {{- end }}
 
 receivers:

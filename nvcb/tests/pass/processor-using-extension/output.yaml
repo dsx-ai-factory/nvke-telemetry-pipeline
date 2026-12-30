@@ -6,7 +6,7 @@ extensions:
   file_storage/(prc/my_processor):
     directory: /var/lib/otelcol
 processors:
-  batch/(prc/my_processor):
+  queue_batch/(prc/my_processor):
     storage: file_storage/(prc/my_processor)
 receivers:
   some_receiver: {}
@@ -18,6 +18,6 @@ service:
       exporters:
       - some_exporter
       processors:
-      - batch/(prc/my_processor)
+      - queue_batch/(prc/my_processor)
       receivers:
       - some_receiver

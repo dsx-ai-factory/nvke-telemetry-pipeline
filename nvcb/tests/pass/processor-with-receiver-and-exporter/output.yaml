@@ -6,7 +6,7 @@ connectors:
 exporters:
   debug/(exp/my_exporter): {}
 processors:
-  batch/(prc/my_processor): {}
+  queue_batch/(prc/my_processor): {}
 receivers:
   otlp/(rcv/my_receiver): {}
 service:
@@ -15,7 +15,7 @@ service:
       exporters:
       - forward/exp/my_exporter
       processors:
-      - batch/(prc/my_processor)
+      - queue_batch/(prc/my_processor)
       receivers:
       - forward/rcv/my_receiver
     logs/(exp/my_exporter):

@@ -16,10 +16,10 @@ blueprints:
     shared:
       template: |
         processors:
-          batch: {}
+          queue_batch: {}
         pipelines:
           logs:
-            processors: [batch]
+            processors: [queue_batch]
   exporters:
     shared:
       template: |

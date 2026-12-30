@@ -8,10 +8,10 @@ blueprints:
       signalsSupported: [metrics]
       template: |
         processors:
-          batch: {}
+          queue_batch: {}
         pipelines:
           metrics:
-            processors: [batch]
+            processors: [queue_batch]
 receivers:
   otlp: {}
 processors:

@@ -6,7 +6,7 @@ connectors:
 exporters:
   debug/(exp/shared/a): {}
 processors:
-  batch/(prc/shared/a): {}
+  queue_batch/(prc/shared/a): {}
 receivers:
   otlp/(rcv/shared/a): {}
 service:
@@ -15,7 +15,7 @@ service:
       exporters:
       - forward/exp/shared/a
       processors:
-      - batch/(prc/shared/a)
+      - queue_batch/(prc/shared/a)
       receivers:
       - forward/rcv/shared/a
     logs/(exp/shared/a):

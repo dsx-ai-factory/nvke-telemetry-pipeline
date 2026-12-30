@@ -4,8 +4,8 @@ exporters:
   some_exporter: {}
 processors:
   attributes/(prc/my_processor): {}
-  batch: {}
   memory_limiter: {}
+  queue_batch: {}
   transform/(prc/my_processor): {}
 receivers:
   some_receiver: {}
@@ -18,6 +18,6 @@ service:
       - memory_limiter
       - attributes/(prc/my_processor)
       - transform/(prc/my_processor)
-      - batch
+      - queue_batch
       receivers:
       - some_receiver

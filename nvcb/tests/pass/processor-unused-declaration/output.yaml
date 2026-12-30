@@ -3,7 +3,7 @@
 exporters:
   debug: {}
 processors:
-  batch: {}
+  queue_batch: {}
 receivers:
   otlp: {}
 service:
@@ -12,6 +12,6 @@ service:
       exporters:
       - debug
       processors:
-      - batch
+      - queue_batch
       receivers:
       - otlp

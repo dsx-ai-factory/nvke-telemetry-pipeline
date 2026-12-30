@@ -19,12 +19,12 @@ receivers:
 processors:
   memory_limiter: {}
   blueprint/my_processor: {}
-  batch: {}
+  queue_batch: {}
 exporters:
   some_exporter: {}
 service:
   pipelines:
     logs:
       receivers: [some_receiver]
-      processors: [memory_limiter, blueprint/my_processor, batch]
+      processors: [memory_limiter, blueprint/my_processor, queue_batch]
       exporters: [some_exporter]

@@ -3,8 +3,8 @@
 exporters:
   some_exporter: {}
 processors:
-  batch/(prc/my_processor/first): {}
-  batch/(prc/my_processor/second): {}
+  queue_batch/(prc/my_processor/first): {}
+  queue_batch/(prc/my_processor/second): {}
 receivers:
   some_receiver: {}
 service:
@@ -13,7 +13,7 @@ service:
       exporters:
       - some_exporter
       processors:
-      - batch/(prc/my_processor/first)
-      - batch/(prc/my_processor/second)
+      - queue_batch/(prc/my_processor/first)
+      - queue_batch/(prc/my_processor/second)
       receivers:
       - some_receiver

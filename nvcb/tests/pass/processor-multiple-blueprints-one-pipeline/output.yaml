@@ -3,8 +3,8 @@
 exporters:
   some_exporter: {}
 processors:
-  batch/(prc/my_processor_b): {}
   memory_limiter/(prc/my_processor_a): {}
+  queue_batch/(prc/my_processor_b): {}
 receivers:
   some_receiver: {}
 service:
@@ -14,6 +14,6 @@ service:
       - some_exporter
       processors:
       - memory_limiter/(prc/my_processor_a)
-      - batch/(prc/my_processor_b)
+      - queue_batch/(prc/my_processor_b)
       receivers:
       - some_receiver

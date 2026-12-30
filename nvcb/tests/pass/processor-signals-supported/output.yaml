@@ -3,7 +3,7 @@
 exporters:
   debug: {}
 processors:
-  batch/(prc/my_processor): {}
+  queue_batch/(prc/my_processor): {}
 receivers:
   otlp: {}
 service:
@@ -12,6 +12,6 @@ service:
       exporters:
       - debug
       processors:
-      - batch/(prc/my_processor)
+      - queue_batch/(prc/my_processor)
       receivers:
       - otlp
