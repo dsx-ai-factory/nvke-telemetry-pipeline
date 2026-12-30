@@ -4,7 +4,8 @@
 blueprints:
   receivers:
     kubelet_metrics:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [metrics]
       description: |
         Scrapes the local kubelet over HTTPS, authenticating with the Pod's service
         account token, which needs read access to nodes/metrics. Reads the kubelet's

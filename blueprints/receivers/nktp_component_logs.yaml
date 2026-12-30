@@ -4,7 +4,8 @@
 blueprints:
   receivers:
     nktp_component_logs:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [logs]
       description: |
         Reads the logs of NKTP's Operator and Target Allocators on the node and sets
         each record's service.name and service.instance.id from its Pod. Requires the

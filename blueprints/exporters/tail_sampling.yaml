@@ -4,7 +4,8 @@
 blueprints:
   exporters:
     tail_sampling:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [traces]
       description: |
         Samples whole traces and sends the kept traces to an OTLP gRPC endpoint.
         Use it only where all spans of a trace reach the same Collector.

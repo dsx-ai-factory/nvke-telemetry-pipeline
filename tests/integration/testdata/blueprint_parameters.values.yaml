@@ -47,7 +47,6 @@ daemonset:
       exporters:
         blueprint/otlp_backend/logs:
           endpoint: backend.example.com:4317
-          signal: logs
           headers:
             authorization: "Bearer ${env:BACKEND_TOKEN:-validation}"
           tls:
@@ -61,10 +60,8 @@ daemonset:
             queue_size: 1000
         blueprint/otlp_backend/metrics:
           endpoint: backend.example.com:4317
-          signal: metrics
         blueprint/otlp_gateway/parameters:
           queue_size: 1048576
-          signals: [logs]
           num_consumers: 8
           tls:
             insecure: true
@@ -74,7 +71,6 @@ daemonset:
             bearer_tokens: null
         blueprint/otlp_watchdog/parameters:
           queue_size: 1048576
-          signals: [metrics]
           tls:
             insecure: true
       service:

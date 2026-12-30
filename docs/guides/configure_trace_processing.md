@@ -120,7 +120,6 @@ trace_processor:
       exporters:
         blueprint/tail_sampling: null
         blueprint/otlp_gateway:
-          signals: [traces]
           queue_size: 67108864
       service:
         pipelines:

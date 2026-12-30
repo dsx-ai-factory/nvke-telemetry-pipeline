@@ -18,7 +18,6 @@ gateway_logs:
       exporters:
         blueprint/otlp_backend:
           endpoint: logs.example.com:4317
-          signal: logs
       service:
         pipelines:
           logs:

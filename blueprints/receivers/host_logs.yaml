@@ -4,7 +4,8 @@
 blueprints:
   receivers:
     host_logs:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [logs]
       description: |
         Reads the node's journal and its authentication, auditd, and Kubernetes API
         audit log files, and sets each record's service.name and nvidia.telemetry.class

@@ -4,7 +4,8 @@
 blueprints:
   exporters:
     service_graph:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [traces]
       description: |
         Builds service graph metrics from a traces pipeline and sends them to an OTLP gRPC endpoint.
         Use it only where all spans of a trace reach the same Collector.

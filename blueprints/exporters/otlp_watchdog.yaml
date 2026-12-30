@@ -4,14 +4,13 @@
 blueprints:
   exporters:
     otlp_watchdog:
-      version: 0.1.0
+      version: 0.2.0
       description: |
         Sends telemetry to the NKTP watchdog over OTLP gRPC, with mTLS using the
         client certificate mounted at /etc/nktp/internal-tls/client.
         Use it in a pipeline of each signal it sends.
         Parameters:
           queue_size (required): bytes per signal in the in-memory sending queue.
-          signals (optional): the signals it sends, any of logs, metrics, and traces. Defaults to all three.
           block_on_overflow (optional): when the queue is full, wait for space instead of refusing new data. Defaults to false.
           tls (optional): replaces the default mTLS settings, such as {insecure: true}.
       template: |
@@ -40,9 +39,8 @@ blueprints:
                 max_size: 262144
                 flush_timeout: 1s
         pipelines:
-          {{- $forward := .forward }}
-          {{- range (.values.signals | default (list "metrics" "logs" "traces")) }}
+          {{- range .signalsUsed }}
           {{ . }}:
-            receivers: [{{ $forward }}]
+            receivers: [{{ $.forward }}]
             exporters: [otlp_grpc]
           {{- end }}

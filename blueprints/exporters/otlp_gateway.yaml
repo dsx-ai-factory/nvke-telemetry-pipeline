@@ -4,7 +4,7 @@
 blueprints:
   exporters:
     otlp_gateway:
-      version: 0.1.0
+      version: 0.2.0
       description: |
         Redacts credentials, then sends each signal to its NKTP gateway over OTLP
         gRPC, with mTLS using the client certificate mounted at
@@ -12,7 +12,6 @@ blueprints:
         Use it in a pipeline of each signal it sends.
         Parameters:
           queue_size (required): bytes per signal in the in-memory sending queue.
-          signals (optional): the signals it sends, any of logs, metrics, and traces. Defaults to all three.
           num_consumers (optional): concurrent exports per signal. Defaults to 32.
           tls (optional): replaces the default mTLS settings, such as {insecure: true}.
           blocked_key_patterns (optional): patterns for attribute keys whose values are redacted. Defaults to credential_keys.
@@ -53,7 +52,7 @@ blueprints:
               - {{ toJson . }}
               {{- end }}
         exporters:
-          {{- range ($values.signals | default (list "metrics" "logs" "traces")) }}
+          {{- range .signalsUsed }}
           otlp_grpc/{{ . }}:
             endpoint: dns:///nktp-gateway-{{ . }}-collector-headless:4317
             balancer_name: round_robin
@@ -81,10 +80,9 @@ blueprints:
                 flush_timeout: 1s # Flush partial batches to limit low-volume buffering time.
           {{- end }}
         pipelines:
-          {{- $forward := .forward }}
-          {{- range ($values.signals | default (list "metrics" "logs" "traces")) }}
+          {{- range .signalsUsed }}
           {{ . }}:
-            receivers: [{{ $forward }}]
+            receivers: [{{ $.forward }}]
             processors: [redaction/basic_v1]
             exporters: [otlp_grpc/{{ . }}]
           {{- end }}

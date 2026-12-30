@@ -14,8 +14,6 @@ daemonset:
   otelcol:
     config:
       exporters:
-        blueprint/otlp_gateway:
-          signals: [logs, metrics]
         blueprint/otlp_trace_router:
           queue_size: 67108864 # 64MiB, as for the gateways.
       service:

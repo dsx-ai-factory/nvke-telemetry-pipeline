@@ -4,7 +4,8 @@
 blueprints:
   receivers:
     pod_logs:
-      version: 0.1.0
+      version: 0.2.0
+      signalsSupported: [logs]
       description: |
         Reads container logs from /var/log/pods on the node, parses their container
         format and Pod metadata, and sets nvidia.telemetry.class to k8s.control_plane
