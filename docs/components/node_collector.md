@@ -33,6 +33,11 @@ and `/metrics/probes` endpoints on its own node. See
 [Configure kubelet metrics](../guides/configure_kubelet_metrics.md) to change these scrapes, verify
 kubelet certificates, or run NKTP alongside kube-prometheus-stack.
 
+Where kube-controller-manager and kube-scheduler are bound to `127.0.0.1`, as
+kubeadm binds them, the node Collector can scrape them on its own node's
+loopback address with host networking. See
+[Scrape a loopback-bound control plane](../guides/scrape_loopback_control_plane.md).
+
 ## Journal
 
 The DaemonSet also collects systemd journal entries at info priority and above
@@ -169,7 +174,6 @@ Allocators use their own separate service accounts, configured with
 | --- | --- | --- |
 | `daemonset` | `nktp-daemonset-collector` | `get` on `nodes/metrics` and the `/metrics` non-resource URL, plus pod `get/list/watch` |
 | `large_target_metrics` | `nktp-large-target-metrics-collector` | `get` on the `/metrics` non-resource URL |
-| `control_plane_metrics` | `nktp-control-plane-metrics-collector` | `get` on the `/metrics` non-resource URL, rendered only when the Collector is enabled |
 | `cluster_events` | `nktp-cluster-events-collector` | Events `get/list/watch`, and `get/update` on the election Lease |
 | `watchdog` | `nktp-watchdog-collector` | `get` on the Operator's `/metrics`, rendered only when the bundled Operator is enabled with `clusterRole.create` and `manager.metrics.secure` (the defaults) |
 | `gateway_logs`, `gateway_metrics`, `gateway_traces` | `nktp-gateway-<signal>-collector` | None |

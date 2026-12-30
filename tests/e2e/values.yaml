@@ -70,6 +70,9 @@ gateway_traces:
 
 daemonset:
   kubernetes:
+    # Kind binds the controller manager and scheduler to 127.0.0.1, as kubeadm
+    # does. Matches docs/examples/loopback_control_plane.values.yaml.
+    hostNetwork: true
     targetAllocator:
       # Monitors in the nodeless metrics test name this class. A monitor's
       # class must exist on every allocator that selects it.
@@ -172,21 +175,23 @@ nodeless_metrics:
         cpu: 10m
         memory: 128Mi
 
-# Kind binds the controller manager and scheduler to 127.0.0.1, as kubeadm
-# does, so this Collector scrapes them in place of the kube-stack monitors.
-control_plane_metrics:
-  enabled: true
-  kubernetes:
-    resources:
-      requests:
-        cpu: 10m
-        memory: 64Mi
-
+# The node Collector scrapes these on its node's loopback address. Matches
+# docs/examples/loopback_control_plane.values.yaml.
 opentelemetry-kube-stack:
   kubeControllerManager:
-    enabled: false
+    serviceMonitor:
+      additionalLabels:
+        nktp.nvidia.io/large-target: "false"
+      relabelings:
+        - {action: replace, sourceLabels: [__address__], targetLabel: instance}
+        - {action: replace, targetLabel: __address__, replacement: 127.0.0.1:10257}
   kubeScheduler:
-    enabled: false
+    serviceMonitor:
+      additionalLabels:
+        nktp.nvidia.io/large-target: "false"
+      relabelings:
+        - {action: replace, sourceLabels: [__address__], targetLabel: instance}
+        - {action: replace, targetLabel: __address__, replacement: 127.0.0.1:10259}
 
 # The nodeless metrics test probes through it.
 blackbox-exporter:

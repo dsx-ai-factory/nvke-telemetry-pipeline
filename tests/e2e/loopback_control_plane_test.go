@@ -23,17 +23,18 @@ import (
 	"sigs.k8s.io/e2e-framework/pkg/features"
 )
 
-// TestControlPlaneMetrics checks that the control-plane metrics Collector, which
-// the suite values enable, scrapes the controller manager and scheduler that
-// Kind binds to 127.0.0.1. Each control-plane node must deliver one fresh series
-// per job, labeled with the node's name and with its IP rather than the loopback
-// address as the instance, so nodes do not overwrite each other's series.
-func TestControlPlaneMetrics(t *testing.T) {
+// TestLoopbackControlPlaneMetrics checks the suite values from
+// docs/examples/loopback_control_plane.values.yaml. Kind binds the controller
+// manager and scheduler to 127.0.0.1, so a fresh series proves the node
+// Collector scraped its node's loopback address. Each control-plane node must
+// deliver one series per job with its IP rather than the loopback address as
+// the instance, so nodes do not overwrite each other's series.
+func TestLoopbackControlPlaneMetrics(t *testing.T) {
 	ports := map[string]string{"kube-controller-manager": "10257", "kube-scheduler": "10259"}
-	// want maps each job to its sorted "node instance" pairs, one per control-plane node.
+	// want maps each job to its sorted instances, one per control-plane node.
 	want := map[string][]string{}
-	f := features.NewWithDescription("ControlPlaneMetrics",
-		"Each control-plane node's controller manager and scheduler metrics arrive from the control-plane pool, labeled with the node's name and IP.").
+	f := features.NewWithDescription("LoopbackControlPlaneMetrics",
+		"The node Collector scrapes each control-plane node's controller manager and scheduler on loopback and keeps the node IP as the instance.").
 		WithSetup("ListingControlPlaneNodes", func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
 			var nodes corev1.NodeList
 			require.NoError(t, c.Client().Resources().List(ctx, &nodes,
@@ -43,7 +44,7 @@ func TestControlPlaneMetrics(t *testing.T) {
 				i := slices.IndexFunc(node.Status.Addresses, func(a corev1.NodeAddress) bool { return a.Type == corev1.NodeInternalIP })
 				require.GreaterOrEqual(t, i, 0, "node %s has no InternalIP", node.Name)
 				for job, port := range ports {
-					want[job] = append(want[job], node.Name+" "+net.JoinHostPort(node.Status.Addresses[i].Address, port))
+					want[job] = append(want[job], net.JoinHostPort(node.Status.Addresses[i].Address, port))
 				}
 			}
 			for job := range want {
@@ -51,7 +52,7 @@ func TestControlPlaneMetrics(t *testing.T) {
 			}
 			return ctx
 		}).
-		AssessWithDescription("SeriesPerNode", "Each job has one fresh series per control-plane node with its node and instance labels.",
+		AssessWithDescription("SeriesPerNode", "Each job has one fresh series per control-plane node, from the node pool, with the node IP as instance.",
 			func(ctx context.Context, t *testing.T, c *envconf.Config) context.Context {
 				waitCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
 				defer cancel()
@@ -59,7 +60,7 @@ func TestControlPlaneMetrics(t *testing.T) {
 				require.NoError(t, err, "creating the Service proxy client")
 				services := client.Services(c.Namespace())
 				for _, job := range slices.Sorted(maps.Keys(want)) {
-					expression := fmt.Sprintf(`timestamp(kubernetes_build_info{job=%q,nktp_metrics_pool="control-plane"}) > time() - %d`,
+					expression := fmt.Sprintf(`timestamp(kubernetes_build_info{job=%q,nktp_metrics_pool=""}) > time() - %d`,
 						job, int(componentMetricMaxAge.Seconds()))
 					var got []string
 					var lastErr error
@@ -71,12 +72,12 @@ func TestControlPlaneMetrics(t *testing.T) {
 						}
 						got = got[:0]
 						for _, sample := range samples {
-							got = append(got, sample.Metric["node"]+" "+sample.Metric["instance"])
+							got = append(got, sample.Metric["instance"])
 						}
 						slices.Sort(got)
 						return slices.Equal(got, want[job]), nil
 					}, wait.WithContext(waitCtx), wait.WithTimeout(0), wait.WithInterval(5*time.Second), wait.WithImmediate())
-					require.NoError(t, err, "want %s series for %v; got %v; last query error: %v", job, want[job], got, lastErr)
+					require.NoError(t, err, "want %s instances %v; got %v; last query error: %v", job, want[job], got, lastErr)
 				}
 				return ctx
 			}).

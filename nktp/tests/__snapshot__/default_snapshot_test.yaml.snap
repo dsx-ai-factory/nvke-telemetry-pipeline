@@ -18376,7 +18376,6 @@ matches the snapshot with default values:
           - nktp-trace-router-client-tls
           - nktp-trace-processor-server-tls
           - nktp-trace-processor-client-tls
-          - nktp-control-plane-metrics-client-tls
           - nktp-daemonset-ca-cert
           - nktp-daemonset-ta-server-cert
           - nktp-daemonset-ta-client-cert
@@ -18495,7 +18494,6 @@ matches the snapshot with default values:
                 - nktp-trace-router-client-tls
                 - nktp-trace-processor-server-tls
                 - nktp-trace-processor-client-tls
-                - nktp-control-plane-metrics-client-tls
                 - nktp-daemonset-ca-cert
                 - nktp-daemonset-ta-server-cert
                 - nktp-daemonset-ta-client-cert

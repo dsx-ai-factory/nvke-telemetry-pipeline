@@ -267,28 +267,3 @@ tests:
         documentSelector:
           path: metadata.name
           value: nktp-trace-processor-client
-
-  - it: issues a client certificate for the control-plane metrics Collector when enabled
-    set:
-      control_plane_metrics.enabled: true
-    asserts:
-      - hasDocuments:
-          count: 15
-      - equal:
-          path: spec.secretName
-          value: nktp-control-plane-metrics-client-tls
-        documentSelector:
-          path: metadata.name
-          value: nktp-control-plane-metrics-client
-      - equal:
-          path: spec.commonName
-          value: nktp-control-plane-metrics
-        documentSelector:
-          path: metadata.name
-          value: nktp-control-plane-metrics-client
-      - equal:
-          path: spec.usages
-          value: [client auth]
-        documentSelector:
-          path: metadata.name
-          value: nktp-control-plane-metrics-client

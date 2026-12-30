@@ -31,7 +31,7 @@ nodes:
               mountPath: /var/log/kubernetes/audit
               pathType: DirectoryOrCreate
         # The controller manager and scheduler keep kubeadm's default bind address,
-        # 127.0.0.1, where only the control-plane metrics Collector reaches them.
+        # 127.0.0.1. The suite values have the node Collector scrape them there.
         controllerManager:
           extraArgs:
             # Verbosity 4 emits "Controller created pod" for the Deployment fixture.
